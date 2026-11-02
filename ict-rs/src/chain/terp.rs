@@ -271,7 +271,9 @@ pub fn terp_chain_config() -> crate::chain::ChainConfig {
             },
             "grpc": {
                 "enable": true,
-                "address": "0.0.0.0:9090"
+                "address": "0.0.0.0:9090",
+                "max-recv-msg-size": 67108864,
+                "max-send-msg-size": 67108864
             },
             // hashmerchant sidecar URL — override if running a custom sidecar
             "hashmerchant": {
@@ -284,6 +286,8 @@ pub fn terp_chain_config() -> crate::chain::ChainConfig {
     config_overrides.insert(
         "config/config.toml".into(),
         json!({
+            "rpc": { "max_body_bytes": 67108864 },
+            "mempool": { "max_tx_bytes": 67108864 },
             "consensus": {
                 "timeout_propose":        "200ms",
                 "timeout_propose_delta":  "200ms",

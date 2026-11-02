@@ -9,7 +9,7 @@ description = "Derive macros for ict-rs (ExecuteFns, QueryFns)"
 proc-macro = true
 
 [dependencies]
-syn = { version = "2", features = ["full", "extra-traits"] }
-quote = "1"
-proc-macro2 = "1"
-heck = "0.5"
+syn = { workspace = true, features = ["full", "extra-traits"] }
+quote = { workspace = true }
+proc-macro2 = { workspace = true }
+heck = { workspace = true }

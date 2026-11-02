@@ -27,6 +27,7 @@ fn morocco_info() -> ChainInfoOwned {
         gas_denom: denom,
         gas_price: 0.05,
         grpc_urls: vec![grpc],
+        rpc_urls: vec![],
         lcd_url: Some("https://api.terp.network".into()),
         fcd_url: None,
         network_info: NetworkInfoOwned {

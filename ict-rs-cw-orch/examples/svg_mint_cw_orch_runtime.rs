@@ -70,6 +70,7 @@ fn chain_info_existing() -> ChainInfoOwned {
         gas_denom: std::env::var("GAS_DENOM").unwrap_or_else(|_| "uterp".into()),
         gas_price: 0.05,
         grpc_urls: vec![grpc],
+        rpc_urls: vec![],
         lcd_url: None,
         fcd_url: None,
         network_info: NetworkInfoOwned {

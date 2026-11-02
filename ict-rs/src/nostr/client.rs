@@ -58,7 +58,7 @@ impl NostrClient {
 pub async fn send_event(&mut self, ev: NostrEvent) -> anyhow::Result<bool> {
         let msg = json!(["EVENT", ev]);
         self.ws
-            .send(Message::Text(msg.to_string()))
+            .send(Message::Text(msg.to_string().into()))
             .await
             .map_err(|e| anyhow!("WS send failed: {e}"))?;
 
@@ -94,7 +94,7 @@ pub async fn send_event(&mut self, ev: NostrEvent) -> anyhow::Result<bool> {
         msg.extend(filters);
 
         self.ws
-            .send(Message::Text(serde_json::to_string(&msg)?))
+            .send(Message::Text(serde_json::to_string(&msg)?.into()))
             .await
             .map_err(|e| anyhow!("WS subscribe REQ send failed: {e}"))?;
 

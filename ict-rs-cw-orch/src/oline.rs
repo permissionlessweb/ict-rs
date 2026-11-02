@@ -45,6 +45,7 @@ pub fn daemon_builder_from_oline(
         gas_denom: "uterp".into(),
         gas_price: 0.025,
         grpc_urls: vec![grpc],
+        rpc_urls: vec![],
         lcd_url: None,
         fcd_url: None,
         network_info: NetworkInfoOwned {

@@ -21,6 +21,36 @@ pub enum LogMode {
 /// Test environment configuration derived from `ICT_*` environment variables.
 pub struct TestEnv;
 
+/// 64MB gRPC, RPC, and mempool caps so a contract the size of dao-calendar
+/// can be simulated and broadcast.
+fn terp_large_tx_config() -> HashMap<String, serde_json::Value> {
+    let mut overrides = HashMap::new();
+    overrides.insert(
+        "config/app.toml".into(),
+        serde_json::json!({
+            "api": {
+                "enable": true,
+                "address": "tcp://0.0.0.0:1317",
+                "enabled-unsafe-cors": true
+            },
+            "grpc": {
+                "enable": true,
+                "address": "0.0.0.0:9090",
+                "max-recv-msg-size": 67_108_864,
+                "max-send-msg-size": 67_108_864
+            }
+        }),
+    );
+    overrides.insert(
+        "config/config.toml".into(),
+        serde_json::json!({
+            "rpc": { "max_body_bytes": 67_108_864 },
+            "mempool": { "max_tx_bytes": 67_108_864 }
+        }),
+    );
+    overrides
+}
+
 impl TestEnv {
     /// Whether to use the mock runtime (no Docker needed).
     ///
@@ -76,7 +106,7 @@ impl TestEnv {
             genesis: None,
             modify_genesis: None,
             pre_genesis: None,
-            config_file_overrides: Default::default(),
+            config_file_overrides: terp_large_tx_config(),
             additional_start_args: Vec::new(),
             env: Vec::new(),
             sidecar_configs: Vec::new(),

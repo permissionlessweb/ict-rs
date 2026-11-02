@@ -16,6 +16,7 @@ pub mod zcash_devtool;
 pub mod dregg;
 #[cfg(feature = "bitcoin")]
 pub mod bitcoin;
+pub mod zcinti;
 
 use std::collections::HashMap;
 
@@ -210,6 +211,7 @@ impl ChainConfig {
             gas_denom: self.denom.clone(),
             gas_price: parse_gas_price(&self.gas_prices),
             grpc_urls: vec!["http://127.0.0.1:9090".to_string()],
+            rpc_urls: vec!["http://127.0.0.1:26657".to_string()],
             lcd_url: Some("http://127.0.0.1:1317".to_string()),
             fcd_url: None,
             network_info: NetworkInfoOwned {
@@ -463,6 +465,7 @@ mod convert_tests {
         assert_eq!(info.gas_denom, "uterp");
         assert!((info.gas_price - 0.025).abs() < 1e-12);
         assert_eq!(info.grpc_urls, vec!["http://127.0.0.1:9090".to_string()]);
+        assert_eq!(info.rpc_urls, vec!["http://127.0.0.1:26657".to_string()]);
         assert_eq!(info.lcd_url.as_deref(), Some("http://127.0.0.1:1317"));
         assert_eq!(info.fcd_url, None);
         assert_eq!(info.network_info.chain_name, "terp");

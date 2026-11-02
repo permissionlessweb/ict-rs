@@ -63,6 +63,8 @@ pub struct ChainNode {
     pub faucet_port: Option<u16>,
     /// Host-mapped port for faucet.
     pub host_faucet_port: Option<u16>,
+    /// Extra container ports published on the host. Empty for a normal node.
+    pub additional_ports: Vec<PortBinding>,
     /// Hostname within the Docker network.
     pub hostname: String,
     /// Chain binary name (e.g., "terpd", "gaiad").
@@ -130,6 +132,7 @@ impl ChainNode {
             host_api_port: None,
             faucet_port,
             host_faucet_port: None,
+            additional_ports: Vec::new(),
             hostname,
             chain_bin: chain_bin.to_string(),
             chain_id: chain_id.to_string(),
@@ -220,6 +223,7 @@ impl ChainNode {
                 protocol: "tcp".to_string(),
             });
         }
+        ports.extend(self.additional_ports.clone());
 
         let labels = vec![
             ("ict.test".to_string(), self.test_name.clone()),

@@ -69,7 +69,7 @@ terp-rs = { package = "terp-rs", git = "https://github.com/permissionlessweb/ter
 thiserror = "2"
 tokio = "1"
 tokio-test = "0.4"
-tokio-tungstenite = "0.21"
+tokio-tungstenite = "0.26"
 toml = "0.8"
 tonic = "0.14"
 tracing = "0.1"
@@ -111,3 +111,10 @@ zakura-halo2-poseidon = { path = "../zakura-common/crates/halo2_poseidon" }
 zakura-reddsa = { path = "../zakura-common/crates/reddsa" }
 akash-deploy-rs = { path = "../akash-deploy-rs" }
 layer-climb-address = { path = "../climb/packages/layer-climb-address" }
+# cosmos-rust pins tendermint-rs by git (same rev as ../tendermint-rs). Route it to the path fork
+# so one tendermint is in the graph (cosmrs::crypto::PublicKey: From<tendermint::PublicKey>).
+[patch."https://github.com/permissionlessweb/tendermint-rs"]
+tendermint = { path = "../tendermint-rs/tendermint" }
+tendermint-config = { path = "../tendermint-rs/config" }
+tendermint-proto = { path = "../tendermint-rs/proto" }
+tendermint-rpc = { path = "../tendermint-rs/rpc" }

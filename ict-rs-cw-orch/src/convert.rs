@@ -25,10 +25,20 @@ pub fn chain_info_from_cosmos(chain: &CosmosChain) -> Result<ChainInfoOwned, Bri
                 .unwrap_or_else(|| chain.host_grpc_address())
         });
 
-    let mapped = chain.primary_node().ok().and_then(|n| n.host_grpc_port);
+    let node = chain.primary_node().ok();
+    let mapped = node.as_ref().and_then(|n| n.host_grpc_port);
     if grpc_url == "http://localhost:9090" && mapped != Some(9090) {
         return Err(BridgeError::NoGrpcAddress);
     }
+    let rpc_urls = node
+        .as_ref()
+        .and_then(|n| n.host_rpc_port)
+        .map(|port| vec![format!("http://127.0.0.1:{port}")])
+        .unwrap_or_default();
+    let lcd_url = node
+        .as_ref()
+        .and_then(|n| n.host_api_port)
+        .map(|port| format!("http://127.0.0.1:{port}"));
 
     // Parse gas price from the gas_prices string (e.g. "0.025uterp" → 0.025).
     let gas_price = cfg
@@ -42,7 +52,8 @@ pub fn chain_info_from_cosmos(chain: &CosmosChain) -> Result<ChainInfoOwned, Bri
         gas_denom: cfg.denom.clone(),
         gas_price,
         grpc_urls: vec![grpc_url],
-        lcd_url: None,
+        rpc_urls,
+        lcd_url,
         fcd_url: None,
         network_info: NetworkInfoOwned {
             chain_name: cfg.name.clone(),

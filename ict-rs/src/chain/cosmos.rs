@@ -842,6 +842,69 @@ impl CosmosChain {
         self.network_id.as_ref()
     }
 
+    /// Point this chain at a validator container that is already running.
+    ///
+    /// Does not create, start, or delete containers. Returns false when that
+    /// container has no published gRPC port.
+    pub async fn adopt_running_validator(
+        &mut self,
+        test_name: &str,
+        network_name: &str,
+    ) -> Result<bool> {
+        let image = self.cfg.images.first().cloned().ok_or_else(|| IctError::Chain {
+            chain_id: self.cfg.chain_id.clone(),
+            source: anyhow::anyhow!("no chain image configured"),
+        })?;
+        let mut node = ChainNode::new(
+            0,
+            true,
+            &self.cfg.chain_id,
+            &self.cfg.bin,
+            image,
+            test_name,
+            network_name,
+            self.runtime.clone(),
+            None,
+            self.cfg.genesis_style,
+            &self.cfg.gas_prices,
+            self.cfg.gas_adjustment,
+        );
+        let id = crate::runtime::ContainerId(node.container_name());
+        let grpc = match self.runtime.get_host_port(&id, node.ports.grpc, "tcp").await {
+            Ok(Some(port)) => port,
+            _ => return Ok(false),
+        };
+        node.host_grpc_port = Some(grpc);
+        node.host_rpc_port = self
+            .runtime
+            .get_host_port(&id, node.ports.rpc, "tcp")
+            .await
+            .ok()
+            .flatten();
+        node.host_api_port = self
+            .runtime
+            .get_host_port(&id, node.ports.api, "tcp")
+            .await
+            .ok()
+            .flatten();
+        node.host_p2p_port = self
+            .runtime
+            .get_host_port(&id, node.ports.p2p, "tcp")
+            .await
+            .ok()
+            .flatten();
+        node.container_id = Some(id);
+        self.test_name = test_name.to_string();
+        self.network_id = Some(NetworkId(network_name.to_string()));
+        self.internal_rpc = node.rpc_address();
+        self.internal_grpc = node.grpc_address();
+        self.validators = vec![node];
+        self.num_validators = 1;
+        self.num_full_nodes = 0;
+        self.initialized = true;
+        Ok(true)
+    }
+
     /// Get a reference to the runtime backend.
     pub fn runtime(&self) -> &Arc<dyn RuntimeBackend> {
         &self.runtime
