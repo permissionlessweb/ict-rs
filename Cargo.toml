@@ -31,7 +31,7 @@ cw-orch = { version = "0.30.0", default-features = false }
 cw-orch-core = { version = "2.1.4", default-features = false }
 cw-orch-daemon = "0.29.0"
 cw-orch-traits = "0.25.0"
-dregg = { git = "https://github.com/permissionlessweb/terp-rs", rev = "3628599977e6b21bfd931f3a50e5ac5ad6a451d9" }
+dregg = { git = "https://github.com/permissionlessweb/terp-rs", rev = "05aa33bbedd34c60ab5595a1d26c61ff975d86a1" }
 ed25519-dalek = "2.1"
 futures = "0.3"
 futures-util = "0.3"
