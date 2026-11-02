@@ -51,10 +51,10 @@ impl KeyringAuthenticator {
             .parse()
             .map_err(|e| IctError::Wallet(format!("invalid derivation path: {e}")))?;
 
-        let child_xprv = bip32::XPrv::derive_from_path(seed, &path)
+        let child_xprv = bip32::XPrv::derive_from_path(&seed, &path)
             .map_err(|e| IctError::Wallet(format!("BIP32 derivation failed: {e}")))?;
 
-        let signing_key = SigningKey::from_bytes(&child_xprv.to_bytes().into())
+        let signing_key = SigningKey::from_slice(&child_xprv.to_bytes())
             .map_err(|e| IctError::Wallet(format!("invalid signing key bytes: {e}")))?;
 
         Ok(Self { signing_key })
@@ -73,7 +73,7 @@ impl KeyringAuthenticator {
     /// Compute the compressed SEC1 public key bytes (33 bytes).
     pub fn public_key_bytes(&self) -> Vec<u8> {
         self.verifying_key()
-            .to_encoded_point(true)
+            .to_sec1_point(true)
             .as_bytes()
             .to_vec()
     }

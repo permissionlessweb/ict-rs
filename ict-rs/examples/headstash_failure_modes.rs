@@ -40,7 +40,7 @@ fn seed() -> &'static [u8; 32] {
 }
 
 fn signing_key() -> SigningKey {
-    SigningKey::from_bytes(seed())
+    SigningKey::from_slice(seed()).expect("seed")
 }
 
 fn b64(bytes: &[u8]) -> String {

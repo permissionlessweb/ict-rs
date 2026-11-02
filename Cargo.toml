@@ -19,7 +19,7 @@ anyhow = "1"
 async-trait = "0.1"
 base64 = "0.22"
 bech32 = "0.11"
-bip32 = "0.5"
+bip32 = "0.6"
 bip39 = "2"
 blake3 = "1"
 bollard = { version = "0.18" }
@@ -31,7 +31,7 @@ cw-orch = { version = "0.30.0", default-features = false }
 cw-orch-core = { version = "2.1.4", default-features = false }
 cw-orch-daemon = "0.29.0"
 cw-orch-traits = "0.25.0"
-dregg = { git = "https://github.com/permissionlessweb/terp-rs", rev = "05aa33bbedd34c60ab5595a1d26c61ff975d86a1" }
+dregg = { git = "https://github.com/permissionlessweb/terp-rs", rev = "59bac92e815598160b2bcd1f31dba8259ed90110" }
 ed25519-dalek = "2.1"
 futures = "0.3"
 futures-util = "0.3"
@@ -43,7 +43,7 @@ ics23 = { package = "ics23", version = "0.12.0", default-features = false }
 ict-rs = { path = "ict-rs" }
 ict-rs-cw-orch = { path = "ict-rs-cw-orch" }
 ict-rs-derive = { path = "ict-rs-derive" }
-k256 = "0.13"
+k256 = "0.14"
 log = "0.4.22"
 o-line-sdl = { path = "../o-line" }
 proc-macro2 = "1"

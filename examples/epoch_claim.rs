@@ -103,7 +103,7 @@ fn custody_key() -> SigningKey {
     let dig = sha2::Sha256::digest(b"terp-headstash-epoch-ict-custody-v1");
     let mut seed = [0u8; 32];
     seed.copy_from_slice(&dig);
-    SigningKey::from_bytes(&seed)
+    SigningKey::from_slice(&seed).expect("custody seed")
 }
 
 fn serve(batch: &[u8; 32], key: &SigningKey, algo: &str, lie: bool) -> Served {
