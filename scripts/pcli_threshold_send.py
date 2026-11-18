@@ -14,7 +14,8 @@ ROOT = Path(os.environ.get("ITL_SESSION_ROOT", "/tmp/itl-session-real"))
 PCLI = os.environ.get("PCLI_BIN", str(Path.home() / ".ict-rs/bins/pcli"))
 SEAT0 = str(ROOT / "pcli/seat0")
 SEAT1 = str(ROOT / "pcli/seat1")
-DEST = (ROOT / "pcli/dest1.addr").read_text().strip()
+_dest_file = Path(os.environ.get("ITL_UM_DEST_FILE", str(ROOT / "pcli/dest1.addr")))
+DEST = os.environ.get("ITL_UM_DEST", _dest_file.read_text().strip() if _dest_file.exists() else "")
 AMOUNT = os.environ.get("ITL_UM_AMOUNT", "1penumbra")
 LOG = ROOT / "logs/pcli-threshold-send.summary"
 

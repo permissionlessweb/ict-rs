@@ -239,8 +239,10 @@ do_health() {
   else
     printf '  %-16s %s :%s\n' "penumbra-grpc" "optional-down" "$PENUMBRA_GRPC_PORT"
   fi
-  if [[ -n "${HERMES_BIN:-}" ]] || pgrep -f 'hermes start' >/dev/null 2>&1; then
-    printf '  %-16s %s\n' "hermes-penumbra-terp" "configured-or-running"
+  if pgrep -f "[h]ermes --config $ROOT/hermes/config.toml" >/dev/null 2>&1; then
+    printf '  %-16s %s\n' "hermes-penumbra-terp" "up"
+  elif [[ -f "$ROOT/hermes/config.toml" ]]; then
+    printf '  %-16s %s\n' "hermes-penumbra-terp" "configured-not-running"
   else
     printf '  %-16s %s\n' "hermes-penumbra-terp" "not-started (set HERMES_BIN)"
   fi
@@ -510,18 +512,25 @@ start_hermes() {
     log "terp or penumbra RPC down — skip hermes"
     return 0
   fi
-  log "Hermes binary is present for Penumbra↔Terp ICS-20."
-  log "Zcash↔Penumbra has no packet relayer (Zcash is not IBC)."
+  log "Hermes: loopback Penumbra↔Terp ICS-20 only (no Zcash packet relayer)."
+  local helper="$HERE/itl_hermes_local.sh"
+  if [[ -x "$helper" ]]; then
+    ITL_SESSION_ROOT="$ROOT" HERMES_BIN="$HERMES_BIN" PCLI_BIN="${PCLI_BIN:-}" \
+    TERPD="$TERPD" PENUMBRA_CHAIN_ID="${PENUMBRA_CHAIN_ID:-penumbra-itl-local}" \
+    PENUMBRA_RPC_PORT="$PENUMBRA_RPC_PORT" PENUMBRA_GRPC_PORT="$PENUMBRA_GRPC_PORT" \
+      bash "$helper" prepare || log "hermes prepare failed (see $ROOT/hermes, not secrets)"
+  fi
   if [[ -f "$ROOT/hermes/config.toml" ]]; then
     if pgrep -f "[h]ermes --config $ROOT/hermes/config.toml" >/dev/null 2>&1; then
       log "reusing session hermes"
       record_pid hermes "reuse" 0
       return 0
     fi
-    nohup "$HERMES_BIN" --config "$ROOT/hermes/config.toml" start >"$ROOT/logs/hermes.log" 2>&1 &
+    HOME="$ROOT/hermes/home" nohup "$HERMES_BIN" --config "$ROOT/hermes/config.toml" start >"$ROOT/logs/hermes.log" 2>&1 &
     record_pid hermes "$!" 1
+    log "hermes started"
   else
-    log "no $ROOT/hermes/config.toml yet — relayer not started (write a loopback config to enable it)"
+    log "hermes config was not written — relayer not started"
   fi
 }
 
