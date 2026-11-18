@@ -9,7 +9,7 @@ import { tmpdir, homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { encodeOrchardUnifiedAddress, rawFromDebugOrHex } from './ua-encode.mjs'
+import { encodeOrchardUnifiedAddress, rawFromDebugOrHex, uaForWasm } from './ua-encode.mjs'
 
 const ROOT = process.env.ITL_SESSION_ROOT || '/tmp/itl-session-real'
 const RPC = process.env.ITL_ZAKURA_RPC || 'http://127.0.0.1:18232'
@@ -256,8 +256,14 @@ const main = async () => {
       pool: n.pool || 'ironwood',
     }
   })
+  const nfHex = (v) => String(v || '').toLowerCase().replace(/^0x/, '')
+  const spentNf = new Set(actions.map((a) => nfHex(a.nullifier || a.nf)).filter((s) => /^[0-9a-f]{64}$/.test(s)))
+  const unspent = notes.filter((n) => !spentNf.has(nfHex(n.nullifier)))
+  log('spendable notes', unspent.length, 'of', notes.length, 'values_zat', unspent.map((n) => n.value).join(','), 'positions', unspent.map((n) => n.position).join(','))
+  notes.length = 0
+  notes.push(...unspent)
   const total = notes.reduce((s, n) => s + n.value, 0)
-  log('spendable notes', notes.length, 'values_zat', notes.map((n) => n.value).join(','), 'total_zat', total, 'positions', notes.map((n) => n.position).join(','))
+  log('unspent total_zat', total)
   if (notes.some((n) => !n.rseed_hex || !n.rho_hex || !n.recipient_hex)) {
     die('scanned notes missing rseed/rho/recipient; cannot build a spend')
   }
@@ -297,10 +303,11 @@ const main = async () => {
 
   let recipientForWasm
   if (DEST_ENV) {
-    const raw = rawFromDebugOrHex(DEST_ENV)
-    recipientForWasm = raw ? encodeOrchardUnifiedAddress(raw, 'utest') : DEST_ENV
-    if (!String(recipientForWasm).startsWith('u')) die('ITL_ZEC_DEST is not a unified address the wasm can decode')
-    log('using ITL_ZEC_DEST (not printed)')
+    recipientForWasm = uaForWasm(DEST_ENV)
+    if (!recipientForWasm || !(String(recipientForWasm).startsWith('utest1') || String(recipientForWasm).startsWith('u1'))) {
+      die('ITL_ZEC_DEST is not a unified address the wasm can decode')
+    }
+    log('using ITL_ZEC_DEST (re-encoded for wasm, not printed)')
   } else {
     const dest = ensureRecipient(wasm)
     recipientForWasm = dest.ua_utest

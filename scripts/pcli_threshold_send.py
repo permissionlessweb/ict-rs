@@ -17,6 +17,7 @@ SEAT1 = str(ROOT / "pcli/seat1")
 _dest_file = Path(os.environ.get("ITL_UM_DEST_FILE", str(ROOT / "pcli/dest1.addr")))
 DEST = os.environ.get("ITL_UM_DEST", _dest_file.read_text().strip() if _dest_file.exists() else "")
 AMOUNT = os.environ.get("ITL_UM_AMOUNT", "1penumbra")
+MEMO = os.environ.get("ITL_UM_MEMO", "")
 LOG = ROOT / "logs/pcli-threshold-send.summary"
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -48,14 +49,19 @@ class Proc:
         self.buf = ""
 
     def recv(self, timeout):
+        if getattr(self, "eof", False):
+            time.sleep(min(0.05, timeout or 0.05))
+            return ""
         ready, _, _ = select.select([self.fd], [], [], timeout)
         if not ready:
             return ""
         try:
             chunk = os.read(self.fd, 16384)
         except OSError:
+            self.eof = True
             return ""
         if not chunk:
+            self.eof = True
             return ""
         text = chunk.decode("utf-8", "replace")
         self.buf += text
@@ -66,7 +72,9 @@ class Proc:
         while time.time() < end:
             if needle.lower() in strip(self.buf).lower():
                 return True
-            self.recv(max(0.05, end - time.time()))
+            if getattr(self, "eof", False):
+                return False
+            self.recv(min(0.2, max(0.05, end - time.time())))
         return needle.lower() in strip(self.buf).lower()
 
     def write(self, data: str):
@@ -128,7 +136,10 @@ def main() -> int:
         print("bad dest", file=sys.stderr)
         return 2
 
-    coord = Proc([PCLI, "--home", SEAT0, "tx", "send", "--to", DEST, AMOUNT], "coord")
+    send_cmd = [PCLI, "--home", SEAT0, "tx", "send", "--to", DEST, AMOUNT]
+    if MEMO:
+        send_cmd.extend(["--memo", MEMO])
+    coord = Proc(send_cmd, "coord")
     if not coord.wait_for("paste them below", 60):
         coord.status()
         print("coordinator did not start round 1")

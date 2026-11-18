@@ -122,3 +122,94 @@ export function rawFromDebugOrHex(s) {
   if (/^[0-9a-f]{86}$/i.test(s)) return Uint8Array.from(Buffer.from(s, 'hex'))
   return null
 }
+
+function bech32mDecode(addr) {
+  const raw = String(addr || '').trim()
+  const pos = raw.lastIndexOf('1')
+  if (pos < 1) return null
+  const hrp = raw.slice(0, pos)
+  const body = raw.slice(pos + 1)
+  const data = []
+  for (const c of body) {
+    const i = CHARSET.indexOf(c)
+    if (i < 0) return null
+    data.push(i)
+  }
+  if (data.length < 7) return null
+  if (bech32mPolymod(bech32mHrpExpand(hrp).concat(data)) !== BECH32M_CONST) return null
+  const bytes = convertBits(data.slice(0, -6), 5, 8, false)
+  if (!bytes) return null
+  return { hrp, bytes: Uint8Array.from(bytes) }
+}
+
+function convertBitsStrict(data, fromBits, toBits, pad) {
+  let acc = 0, bits = 0
+  const maxv = (1 << toBits) - 1
+  const maxAcc = (1 << (fromBits + toBits - 1)) - 1
+  const result = []
+  for (const value of data) {
+    if (value < 0 || value >> fromBits) return null
+    acc = ((acc << fromBits) | value) & maxAcc
+    bits += fromBits
+    while (bits >= toBits) {
+      bits -= toBits
+      result.push((acc >> bits) & maxv)
+    }
+  }
+  if (pad) {
+    if (bits) result.push((acc << (toBits - bits)) & maxv)
+  } else if (bits >= fromBits || ((acc << (toBits - bits)) & maxv)) {
+    return null
+  }
+  return result
+}
+
+function f4Unjumble(M) {
+  const l = M.length
+  const lL = Math.min(Math.floor(l / 2), OUTBYTES)
+  const lR = l - lL
+  const left = M.slice(0, lL)
+  const right = M.slice(lL)
+  xorInPlace(left, hRound(1, right, lL))
+  xorInPlace(right, gRound(1, left, lR))
+  xorInPlace(left, hRound(0, right, lL))
+  xorInPlace(right, gRound(0, left, lR))
+  const result = new Uint8Array(l)
+  result.set(left, 0)
+  result.set(right, lL)
+  return result
+}
+
+/** Decode an orchard-only (or leading orchard) unified address. */
+export function decodeOrchardUnifiedAddress(addr) {
+  const dec = bech32mDecode(addr)
+  if (!dec) return null
+  const padded = convertBits(dec.bytes, 8, 8, false) // already bytes
+  const unjumbled = f4Unjumble(dec.bytes)
+  // container is receivers || HRP padded to 16 bytes
+  if (unjumbled.length < 2 + 43) return null
+  let i = 0
+  while (i + 2 <= unjumbled.length) {
+    const type = unjumbled[i]
+    const len = unjumbled[i + 1]
+    // trailing HRP padding starts when remaining looks like ascii hrp + zeros
+    if (type === 0 && i > 0) break
+    if (i + 2 + len > unjumbled.length) break
+    const payload = unjumbled.slice(i + 2, i + 2 + len)
+    if ((type === 0x03 || type === 0x06) && len === 43) {
+      return { hrp: dec.hrp, raw: payload, type }
+    }
+    i += 2 + len
+    if (i >= unjumbled.length - 16) break
+  }
+  return null
+}
+
+/** Re-encode a UA so zafu wasm (u / utest only) can decode the same receiver. */
+export function uaForWasm(addr) {
+  const s = String(addr || '').trim()
+  if (!s) return null
+  const raw = rawFromDebugOrHex(s) || decodeOrchardUnifiedAddress(s)?.raw
+  if (!raw) return s.startsWith('utest1') || s.startsWith('u1') ? s : null
+  return encodeOrchardUnifiedAddress(raw, 'utest')
+}
