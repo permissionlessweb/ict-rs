@@ -16,7 +16,7 @@
 # morocco-1, or mainnet. Does not print keys, seeds, or .env values.
 #
 # Usage:
-#   scripts/itl_session_env.sh up|health|status|seed|down
+#   scripts/itl_session_env.sh up|health|status|seed|instantiate|down|teardown-check
 #   cargo run -p ict-rs --example itl_session_env -- up
 set -euo pipefail
 
@@ -633,10 +633,140 @@ wait_core() {
   return 1
 }
 
+
+# ITL loopback ports this session may own. Never include hs-preview
+# (47080/47090/47658) or a shared docs server on :3054.
+SESSION_PORTS=(
+  "$TERP_RPC_PORT" "$TERP_P2P_PORT" "$TERP_LCD_PORT" "$TERP_GRPC_PORT"
+  "$ZAKURA_RPC_PORT" "$ZAKURA_P2P_PORT" "$ZAKURA_METRICS_PORT" "$LIGHTWALLETD_PORT"
+  "$PENUMBRA_RPC_PORT" "$PENUMBRA_P2P_PORT" "$PENUMBRA_ABCI_PORT" "$PENUMBRA_PRIVVAL_PORT"
+  "$PENUMBRA_GRPC_PORT" "$PENUMBRA_METRICS_PORT"
+  "$NEXT_PORT" "$SPLASH_PORT" "$RELAY_PORT" "$BOUNCER_PORT" "$FROSTD_PORT"
+)
+HS_PREVIEW_PORTS="47080 47090 47658"
+
+is_hs_preview_port() {
+  local p="$1"
+  case " $HS_PREVIEW_PORTS " in
+    *" $p "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Stop a process listening on 127.0.0.1:port. Refuses hs-preview ports.
+stop_loopback_port() {
+  local port="$1"
+  is_hs_preview_port "$port" && { log "refusing to stop hs-preview port $port"; return 0; }
+  python3 - "$BIND" "$port" << 'PY' || true
+import socket, subprocess, sys, os, time, signal
+host, port = sys.argv[1], int(sys.argv[2])
+if port in (47080, 47090, 47658):
+    sys.exit(0)
+pids = set()
+try:
+    out = subprocess.check_output(["lsof", "-nP", f"-iTCP@{host}:{port}", "-sTCP:LISTEN", "-t"], text=True)
+    for line in out.split():
+        if line.strip().isdigit():
+            pids.add(int(line.strip()))
+except Exception:
+    pass
+for pid in pids:
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+if pids:
+    time.sleep(0.4)
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+PY
+}
+
+export_event_env() {
+  export ITL_SESSION_ROOT="$ROOT"
+  export ITL_SPLASH_DIR="${ITL_SPLASH_DIR:-$ROOT/splash}"
+  export ITL_ADMIN_FROST_DIR="${ITL_ADMIN_FROST_DIR:-$ROOT/admin-frost}"
+  export ITL_V2_KEYRING_HOME="${ITL_V2_KEYRING_HOME:-${ITL_LOCALTERP_HOME:-$ROOT/terp}}"
+  export ITL_V2_NODE="tcp://$BIND:$TERP_RPC_PORT"
+  export ITL_V2_CHAIN_ID="$TERP_CHAIN_ID"
+  export ITL_LCD="http://$BIND:$TERP_LCD_PORT"
+  if [[ -f "$ROOT/terp-boot.json" ]]; then
+    eval "$(python3 - "$ROOT/terp-boot.json" << 'PY'
+import json, sys, shlex
+d = json.load(open(sys.argv[1]))
+def exp(name, val):
+    if val:
+        print(f"export {name}={shlex.quote(str(val))}")
+exp("ITL_V2_ROOT_CONTRACT", d.get("contract"))
+exp("ITL_EVENT_CONTRACT", d.get("contract"))
+exp("ITL_COORD_GROUP", d.get("coordinators"))
+exp("ITL_USHER_GROUP", d.get("ushers"))
+exp("ITL_GUEST_ROOT_VK", d.get("guestRootVk"))
+PY
+)"
+    export ITL_V2_ROOT_SIGNER="${ITL_V2_ROOT_SIGNER:-frost}"
+    export ITL_V2_KEY_NAME="${ITL_V2_KEY_NAME:-coord}"
+  fi
+  if [[ -f "$ROOT/ticket-dests.env" ]]; then
+    set -a
+    # shellcheck disable=SC1091
+    . "$ROOT/ticket-dests.env"
+    set +a
+  fi
+}
+
+instantiate_event() {
+  local i
+  for i in $(seq 1 60); do
+    if tcp_up "$TERP_RPC_PORT"; then
+      break
+    fi
+    sleep 1
+  done
+  if ! tcp_up "$TERP_RPC_PORT"; then
+    log "terp RPC is down — skip event instantiate"
+    return 1
+  fi
+  local admin="${ITL_ADMIN_FROST_DIR:-$ROOT/admin-frost}"
+  mkdir -p "$admin"
+  chmod 700 "$admin"
+  if [[ ! -f "$admin/meta.json" ]]; then
+    log "running session admin FROST DKG (2-of-3); verifying key only will be printed"
+    if ! node "$ITL_APP/src/frost/admin-set.mjs" dkg --dir "$admin" >"$ROOT/logs/admin-frost-dkg.json" 2>"$ROOT/logs/admin-frost-dkg.log"; then
+      log "admin FROST DKG failed (see logs/admin-frost-dkg.log)"
+      return 1
+    fi
+    chmod 600 "$admin/set.json" "$admin/meta.json" "$ROOT/logs/admin-frost-dkg.json" 2>/dev/null || true
+  fi
+  local vk
+  vk="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("verifyingKey",""))' "$admin/meta.json" 2>/dev/null || true)"
+  if [[ ! "$vk" =~ ^[0-9a-fA-F]{64}$ ]]; then
+    log "admin FROST verifying key missing — skip event instantiate"
+    return 1
+  fi
+  log "instantiating a fresh event contract for this session"
+  ITL_LOCALTERP_HOME="${ITL_LOCALTERP_HOME:-$ROOT/terp}" \
+  ITL_BOOT_OUT="$ROOT/terp-boot.json" \
+  ITL_GUEST_ROOT_VK="$vk" \
+  ITL_CHAIN_ID="$TERP_CHAIN_ID" \
+  ITL_V2_TERPD="$TERPD" \
+    node "$ITL_APP/dev/localterp/upgrade-v2.mjs" >"$ROOT/logs/upgrade-v2.out" 2>"$ROOT/logs/upgrade-v2.log" || {
+      log "upgrade-v2 failed (see logs/upgrade-v2.log, no secrets printed here)"
+      return 1
+    }
+  log "event contract instantiated (address in terp-boot.json)"
+  export_event_env
+}
+
 do_up() {
   log "up, root=$ROOT"
   : >"$ROOT/run/pidlist"
   start_terp || true
+  instantiate_event || true
+  export_event_env
   start_zakura || true
   start_lightwalletd || true
   start_penumbra || true
@@ -711,32 +841,65 @@ PY
 
 do_down() {
   log "down, root=$ROOT"
-  if [[ ! -f "$ROOT/run/pidlist" ]]; then
+  if [[ -f "$ROOT/run/pidlist" ]]; then
+    while read -r name pid owned; do
+      [[ -z "${name:-}" ]] && continue
+      if [[ "${owned:-0}" != "1" || "$pid" == "reuse" ]]; then
+        log "leaving $name (not owned by this session) unless FORCE_DOWN"
+        continue
+      fi
+      if kill -0 "$pid" 2>/dev/null; then
+        log "stopping $name pid=$pid"
+        kill "$pid" 2>/dev/null || true
+      fi
+    done <"$ROOT/run/pidlist"
+    sleep 0.4
+    while read -r name pid owned; do
+      [[ -z "${name:-}" ]] && continue
+      if [[ "${owned:-0}" == "1" && "$pid" != "reuse" ]] && kill -0 "$pid" 2>/dev/null; then
+        log "killing $name pid=$pid"
+        kill -9 "$pid" 2>/dev/null || true
+      fi
+    done <"$ROOT/run/pidlist"
+  else
     log "no pid list; nothing owned to stop"
+  fi
+  if [[ "${ITL_SESSION_FORCE_DOWN:-0}" == "1" ]]; then
+    log "FORCE_DOWN: stopping ITL loopback ports (hs-preview left alone)"
+    local port
+    for port in "${SESSION_PORTS[@]}"; do
+      stop_loopback_port "$port"
+    done
+    sleep 0.3
+  fi
+  log "session processes stopped"
+}
+
+do_teardown_check() {
+  local fails=0 port
+  for port in "${SESSION_PORTS[@]}"; do
+    if tcp_up "$port"; then
+      log "PORT STILL UP :$port"
+      fails=$((fails+1))
+    fi
+  done
+  if [[ $fails -eq 0 ]]; then
+    log "teardown ok: session ports are free"
     return 0
   fi
-  while read -r name pid owned; do
-    [[ -z "${name:-}" ]] && continue
-    if [[ "${owned:-0}" != "1" || "$pid" == "reuse" ]]; then
-      log "leaving $name (not owned by this session)"
-      continue
-    fi
-    if kill -0 "$pid" 2>/dev/null; then
-      log "stopping $name pid=$pid"
-      kill "$pid" 2>/dev/null || true
-    fi
-  done <"$ROOT/run/pidlist"
-  sleep 0.4
-  log "session processes stopped (reused services left running)"
+  log "teardown incomplete: $fails session port(s) still listening"
+  return 1
 }
 
 case "$cmd" in
   up) do_up ;;
   health|status) do_health ;;
   seed) do_seed ;;
+  instantiate) instantiate_event ;;
   down) do_down ;;
+  teardown-check) do_teardown_check ;;
   *)
-    echo "usage: $0 up|health|status|seed|down" >&2
+    echo "usage: $0 up|health|status|seed|instantiate|down|teardown-check" >&2
     exit 2
     ;;
 esac
