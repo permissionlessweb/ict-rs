@@ -9,29 +9,29 @@ import { spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createRequire } from 'node:module'
 
-const ROOT = process.env.ITL_SESSION_ROOT || ''
-const SPLASH = process.env.ITL_SPLASH_URL || 'http://127.0.0.1:3052'
-const APP = process.env.ITL_APP || join(process.env.HOME || '', 'abstract/itl-app/apps/itl')
+const ROOT = process.env.SEZS_SESSION_ROOT || ''
+const SPLASH = process.env.SEZS_SPLASH_URL || 'http://127.0.0.1:3052'
+const APP = process.env.SEZS_APP || join(process.env.HOME || '', 'abstract/sezs-app/apps/sezs')
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const EVENT = process.env.ITL_EVENT_ID || 'speakez-sessions'
-const SKU = process.env.ITL_SKU || 'ga'
-const DOMAIN = process.env.ITL_EVENT_DOMAIN || 'http://127.0.0.1:3051'
-const ZEC_ZAT = String(process.env.ITL_TICKET_ZEC_ZAT || '100000')
-const UM_AMOUNT = process.env.ITL_TICKET_UM_AMOUNT || '0.001penumbra'
-const PAY_AMOUNT = process.env.ITL_PAYROLL_AMOUNT || '0.01'
+const EVENT = process.env.SEZS_EVENT_ID || 'speakez-sessions'
+const SKU = process.env.SEZS_SKU || 'ga'
+const DOMAIN = process.env.SEZS_EVENT_DOMAIN || 'http://127.0.0.1:3051'
+const ZEC_ZAT = String(process.env.SEZS_TICKET_ZEC_ZAT || '100000')
+const UM_AMOUNT = process.env.SEZS_TICKET_UM_AMOUNT || '0.001penumbra'
+const PAY_AMOUNT = process.env.SEZS_PAYROLL_AMOUNT || '0.01'
 const PCLI = process.env.PCLI_BIN || join(process.env.HOME || '', '.ict-rs/bins/pcli')
-const RPC = process.env.ITL_ZAKURA_RPC || 'http://127.0.0.1:18232'
+const RPC = process.env.SEZS_ZAKURA_RPC || 'http://127.0.0.1:18232'
 
 const die = (m) => {
   console.error('FAIL', m)
   process.exit(1)
 }
-if (!ROOT || !existsSync(join(ROOT, 'session.json'))) die('ITL_SESSION_ROOT is required')
+if (!ROOT || !existsSync(join(ROOT, 'session.json'))) die('SEZS_SESSION_ROOT is required')
 
 const json = async (path, { method = 'GET', body, as, splash = true, timeoutMs = 30_000 } = {}) => {
   const headers = { 'content-type': 'application/json' }
-  if (as) headers.cookie = `itl_splash=${as}`
-  if (splash) headers['x-itl-splash'] = '1'
+  if (as) headers.cookie = `sezs_splash=${as}`
+  if (splash) headers['x-sezs-splash'] = '1'
   const ac = new AbortController()
   const t = setTimeout(() => ac.abort(), timeoutMs)
   try {
@@ -84,9 +84,9 @@ const rpc = async (method, params = []) => {
 
 const scanBin = () => {
   const cands = [
-    process.env.ITL_TICKET_SCAN,
-    join(SCRIPT_DIR, 'itl_scan_ticket_payments.mjs'),
-    join(process.env.HOME || '', 'abstract/_worktrees/ict-rs/scripts/itl_scan_ticket_payments.mjs'),
+    process.env.SEZS_TICKET_SCAN,
+    join(SCRIPT_DIR, 'sezs_scan_ticket_payments.mjs'),
+    join(process.env.HOME || '', 'abstract/_worktrees/ict-rs/scripts/sezs_scan_ticket_payments.mjs'),
   ].filter(Boolean)
   return cands.find((c) => existsSync(c)) || ''
 }
@@ -95,9 +95,9 @@ const scan = async (balances = false) => {
   const bin = scanBin()
   if (!bin) die('scan script missing')
   const r = await run(process.execPath, [bin, ...(balances ? ['--balances'] : [])], {
-    ITL_SESSION_ROOT: ROOT,
-    ITL_ZAKURA_RPC: RPC,
-    ITL_SCAN_BALANCES: balances ? '1' : '',
+    SEZS_SESSION_ROOT: ROOT,
+    SEZS_ZAKURA_RPC: RPC,
+    SEZS_SCAN_BALANCES: balances ? '1' : '',
   }, 180_000)
   const line = r.out.trim().split('\n').filter(Boolean).at(-1) || '{}'
   try { return JSON.parse(line) } catch { return { ok: false, raw: line.slice(0, 200) } }
@@ -107,15 +107,15 @@ const readAddr = (file) => existsSync(file) ? readFileSync(file, 'utf8').trim() 
 
 const dests = () => {
   const dealer = JSON.parse(readFileSync(join(ROOT, 'zec-frost/dealer.json'), 'utf8'))
-  const zec = process.env.ITL_TICKET_ZEC_DEST || dealer.ua || dealer.ua_uregtest || ''
+  const zec = process.env.SEZS_TICKET_ZEC_DEST || dealer.ua || dealer.ua_uregtest || ''
   const recFile = join(ROOT, 'zec-frost/payout-recipient.json')
   let payZec = ''
   if (existsSync(recFile)) {
     const rec = JSON.parse(readFileSync(recFile, 'utf8'))
     payZec = rec.ua || rec.ua_uregtest || rec.address || ''
   }
-  const um = process.env.ITL_TICKET_UM_DEST || readAddr(join(ROOT, 'pcli/artist.addr')) || readAddr(join(ROOT, 'pcli/dest1.addr'))
-  const payUm = process.env.ITL_PAYROLL_UM_DEST || readAddr(join(ROOT, 'pcli/dest1.addr')) || um
+  const um = process.env.SEZS_TICKET_UM_DEST || readAddr(join(ROOT, 'pcli/artist.addr')) || readAddr(join(ROOT, 'pcli/dest1.addr'))
+  const payUm = process.env.SEZS_PAYROLL_UM_DEST || readAddr(join(ROOT, 'pcli/dest1.addr')) || um
   return {
     ticketZec: zec,
     ticketUm: um,
@@ -127,14 +127,14 @@ const dests = () => {
 }
 
 const spendZec = async (dest, zat, memo) => {
-  const bin = process.env.ITL_ZEC_FROST_SPEND || join(SCRIPT_DIR, 'itl_zec_frost_ironwood_spend.mjs')
+  const bin = process.env.SEZS_ZEC_FROST_SPEND || join(SCRIPT_DIR, 'sezs_zec_frost_ironwood_spend.mjs')
   if (!existsSync(bin)) die('spender missing')
   const r = await run(process.execPath, [bin], {
-    ITL_SESSION_ROOT: ROOT,
-    ITL_ZAKURA_RPC: RPC,
-    ITL_ZEC_DEST: dest,
-    ITL_ZEC_AMOUNT_ZAT: String(zat),
-    ITL_ZEC_MEMO: memo,
+    SEZS_SESSION_ROOT: ROOT,
+    SEZS_ZAKURA_RPC: RPC,
+    SEZS_ZEC_DEST: dest,
+    SEZS_ZEC_AMOUNT_ZAT: String(zat),
+    SEZS_ZEC_MEMO: memo,
   })
   const m = String(r.out + '\n' + r.err).match(/PAYOUT_TXID\s+([0-9a-f]{64})/i)
   if (!m) die('zec spend missing txid')
@@ -142,13 +142,13 @@ const spendZec = async (dest, zat, memo) => {
 }
 
 const spendUm = async (dest, amount, memo) => {
-  const py = process.env.ITL_PCLI_THRESHOLD_SEND || join(SCRIPT_DIR, 'pcli_threshold_send.py')
+  const py = process.env.SEZS_PCLI_THRESHOLD_SEND || join(SCRIPT_DIR, 'pcli_threshold_send.py')
   if (!existsSync(py)) die('pcli_threshold_send missing')
   const r = await run('/usr/bin/python3', [py], {
-    ITL_SESSION_ROOT: ROOT,
-    ITL_UM_DEST: dest,
-    ITL_UM_AMOUNT: amount,
-    ITL_UM_MEMO: memo,
+    SEZS_SESSION_ROOT: ROOT,
+    SEZS_UM_DEST: dest,
+    SEZS_UM_AMOUNT: amount,
+    SEZS_UM_MEMO: memo,
     PCLI_BIN: PCLI,
   })
   const m = String(r.out + '\n' + r.err).match(/UM_TXID=([0-9a-f]{64})/i) || String(r.out).match(/([0-9a-f]{64})/i)
@@ -157,12 +157,12 @@ const spendUm = async (dest, amount, memo) => {
 }
 
 const waitPaid = async (commitments, knownTxids = [], tries = 36) => {
-  if (knownTxids.length) process.env.ITL_ZEC_SCAN_TXIDS = knownTxids.join(',')
+  if (knownTxids.length) process.env.SEZS_ZEC_SCAN_TXIDS = knownTxids.join(',')
   for (let i = 0; i < tries; i++) {
     const poll = await json('/__splash/api/v2/watch/poll', { method: 'POST', timeoutMs: 200_000 })
     const paid = []
     for (const c of commitments) {
-      const st = await json(`/itl/v2/paid?c=${c}`, { method: 'GET', splash: false })
+      const st = await json(`/sezs/v2/paid?c=${c}`, { method: 'GET', splash: false })
       if (st.data?.paid) paid.push(c)
     }
     if (paid.length === commitments.length) return { poll: poll.data, paid }
@@ -203,8 +203,8 @@ const main = async () => {
   if (!invU.data?.ok) die('um invoice: ' + (invU.data?.error || invU.status))
   const memoZ = invZ.data.invoice.memo
   const memoU = invU.data.invoice.memo
-  if (!memoZ?.startsWith('itl1:') || !memoU?.startsWith('itl1:')) die('invoice memo prefix')
-  report.tickets.invoices = { zec: invZ.data.invoice.id, um: invU.data.invoice.id, memoPrefix: 'itl1:' }
+  if (!memoZ?.startsWith('sezs1:') || !memoU?.startsWith('sezs1:')) die('invoice memo prefix')
+  report.tickets.invoices = { zec: invZ.data.invoice.id, um: invU.data.invoice.id, memoPrefix: 'sezs1:' }
 
   console.log('paying ZEC ticket…')
   const zecTxid = await spendZec(d.ticketZec, ZEC_ZAT, memoZ)
@@ -227,7 +227,7 @@ const main = async () => {
   report.tickets.publish = { published: pub.data?.published, txhash: pub.data?.txhash || pub.data?.txHash, epoch: pub.data?.epoch, error: pub.data?.error, skipped: pub.data?.skipped }
   console.log('root publish', report.tickets.publish.published ? report.tickets.publish.txhash : (pub.data?.skipped || pub.data?.error || pub.status))
 
-  const leaves = await json('/itl/v2/leaves', { splash: false })
+  const leaves = await json('/sezs/v2/leaves', { splash: false })
   const L = leaves.data
   if (!L?.leaves?.includes(zec.C) || !L?.leaves?.includes(um.C)) die('leaves missing paid commitments')
 
@@ -237,10 +237,10 @@ const main = async () => {
   console.log('node prove ok')
 
   const fields = t.consumeFields(proveZ.bundle)
-  const chRes = await json('/itl/door/challenge', { method: 'POST', body: {}, as: 'usher-1', splash: false })
+  const chRes = await json('/sezs/door/challenge', { method: 'POST', body: {}, as: 'usher-1', splash: false })
   // splash v2 consume uses consent.live { challenge, sig } — get a v2 challenge if any
   let challenge = chRes.data?.challenge || chRes.data?.bytes || null
-  const doorCfg = await json('/itl/v2/door/config', { splash: false })
+  const doorCfg = await json('/sezs/v2/door/config', { splash: false })
   // Prefer constructing a fresh 32-byte challenge and signing live, then POST consume
   const crypto = await import('node:crypto')
   const ch = challenge && (challenge.length === 64 || challenge.length === 44)
@@ -257,12 +257,12 @@ const main = async () => {
     rk_y: fields.rk_y,
     consent: { live: { challenge: ch.toString('base64'), sig: Buffer.from(sig).toString('base64') } },
   }
-  const admit = await json('/itl/v2/door/consume', { method: 'POST', body: consumeBody, as: 'usher-1', splash: false, timeoutMs: 120_000 })
+  const admit = await json('/sezs/v2/door/consume', { method: 'POST', body: consumeBody, as: 'usher-1', splash: false, timeoutMs: 120_000 })
   report.tickets.admit = { ok: admit.data?.ok === true, txhash: admit.data?.txhash, error: admit.data?.error }
   if (!admit.data?.ok) die('door admit failed: ' + (admit.data?.error || admit.status))
   console.log('admitted', admit.data.txhash)
 
-  const replay = await json('/itl/v2/door/consume', { method: 'POST', body: consumeBody, as: 'usher-1', splash: false, timeoutMs: 120_000 })
+  const replay = await json('/sezs/v2/door/consume', { method: 'POST', body: consumeBody, as: 'usher-1', splash: false, timeoutMs: 120_000 })
   report.tickets.replay = { ok: replay.data?.ok === true, error: replay.data?.error }
   if (replay.data?.ok) die('replay was accepted')
   console.log('replay refused', replay.data?.error)
@@ -273,7 +273,7 @@ const main = async () => {
     if (doorAuth) {
       const ps = t.signPrinted({ secret: um.secret, eventId: EVENT, domain: DOMAIN, alphaNonce: proveU.alphaNonce, nullifier: proveU.nullifier, doorAuthPubkey: doorAuth })
       const f2 = t.consumeFields(proveU.bundle)
-      const printed = await json('/itl/v2/door/consume', {
+      const printed = await json('/sezs/v2/door/consume', {
         method: 'POST',
         as: 'usher-1',
         splash: false,
@@ -293,24 +293,24 @@ const main = async () => {
 
   // --- payroll ---
   console.log('payroll invite / register / propose / frost / execute')
-  const inv = await json('/itl/payroll/invites', { method: 'POST', as: 'admin-1', body: { role: 'artist', label: 'Lab payout' } })
+  const inv = await json('/sezs/payroll/invites', { method: 'POST', as: 'admin-1', body: { role: 'artist', label: 'Lab payout' } })
   if (!inv.data?.ok) die('invite: ' + (inv.data?.error || inv.status))
   const key = inv.data.key || inv.data.registrationKey || inv.data.invite?.key
   if (!key) die('invite missing key')
-  const reg = await json('/itl/payroll/register', {
+  const reg = await json('/sezs/payroll/register', {
     method: 'POST',
     body: { registrationKey: key, displayName: 'Lab artist', zec: d.payZec, um: d.payUm },
   })
   if (!reg.data?.ok) die('register: ' + (reg.data?.error || reg.status))
   const participantId = reg.data.participant?.id
-  await json('/itl/payroll/amounts', { method: 'POST', as: 'admin-1', body: { roleAmounts: { artist: PAY_AMOUNT, vendor: PAY_AMOUNT, staff: PAY_AMOUNT, usher: PAY_AMOUNT }, amounts: [{ id: participantId, amount: PAY_AMOUNT }] } })
-  const proposed = await json('/itl/payroll/batches', { method: 'POST', as: 'admin-1', body: { note: 'real local-chain payout' } })
+  await json('/sezs/payroll/amounts', { method: 'POST', as: 'admin-1', body: { roleAmounts: { artist: PAY_AMOUNT, vendor: PAY_AMOUNT, staff: PAY_AMOUNT, usher: PAY_AMOUNT }, amounts: [{ id: participantId, amount: PAY_AMOUNT }] } })
+  const proposed = await json('/sezs/payroll/batches', { method: 'POST', as: 'admin-1', body: { note: 'real local-chain payout' } })
   if (!proposed.data?.ok) die('propose: ' + (proposed.data?.error || proposed.status))
   const batchId = proposed.data.batch?.id
-  const frost = await json('/itl/payroll/batches/frost', { method: 'POST', as: 'admin-1', body: { batchId }, timeoutMs: 180_000 })
+  const frost = await json('/sezs/payroll/batches/frost', { method: 'POST', as: 'admin-1', body: { batchId }, timeoutMs: 180_000 })
   if (!frost.data?.ok) die('frost: ' + (frost.data?.error || frost.status))
   report.payroll = { participantId, batchId, frost: frost.data.batch?.status, via: frost.data.via }
-  const executed = await json('/itl/payroll/batches/execute', { method: 'POST', as: 'admin-1', body: { batchId }, timeoutMs: 16 * 60 * 1000 })
+  const executed = await json('/sezs/payroll/batches/execute', { method: 'POST', as: 'admin-1', body: { batchId }, timeoutMs: 16 * 60 * 1000 })
   report.payroll.execute = {
     ok: executed.data?.ok === true,
     error: executed.data?.error,

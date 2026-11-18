@@ -4,3 +4,4 @@ dist/
 
 # Local ephemeral binaries (never commit)
 bins/
+__pycache__/

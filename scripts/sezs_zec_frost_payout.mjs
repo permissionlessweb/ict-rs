@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Local Zakura regtest ZEC path for ITL payroll.
+ * Local Zakura regtest ZEC path for SEZS payroll.
  *
  * Faucet: documented secp256k1 test key 1 (miner t-addr only). Never the treasury.
  * Treasury: 2-of-3 FROST (dealer) over the Ironwood/Orchard key tree, signed
@@ -15,10 +15,10 @@ import { encodeOrchardUnifiedAddress, rawFromDebugOrHex } from './ua-encode.mjs'
 import { pathToFileURL } from 'node:url'
 
 const require = createRequire(import.meta.url)
-const noble = () => import(pathToFileURL(join('/tmp/itl-pt28u/zec-nm/node_modules/@noble/secp256k1/index.js')).href)
+const noble = () => import(pathToFileURL(join('/tmp/sezs-pt28u/zec-nm/node_modules/@noble/secp256k1/index.js')).href)
 
-const ROOT = process.env.ITL_SESSION_ROOT || '/tmp/itl-session-real'
-const RPC = process.env.ITL_ZAKURA_RPC || 'http://127.0.0.1:18232'
+const ROOT = process.env.SEZS_SESSION_ROOT || '/tmp/sezs-session-real'
+const RPC = process.env.SEZS_ZAKURA_RPC || 'http://127.0.0.1:18232'
 const BIND_OK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/
 const FORBIDDEN = /rotko|relay\.zafu\.pro|penumbra\.zone|morocco-1|hs-preview|0\.0\.0\.0|mainnet/i
 const MINER = 'tmLPctKo9j49rtCSKpwEBpLBeykiTGomGQs'
@@ -29,8 +29,8 @@ const MATURITY = 100
 const TREASURY_DIR = join(ROOT, 'zec-frost')
 const REPORT = join(TREASURY_DIR, 'payout-report.json')
 
-const log = (...a) => console.log('[itl-zec]', ...a)
-const die = (m) => { console.error('[itl-zec]', m); process.exit(1) }
+const log = (...a) => console.log('[sezs-zec]', ...a)
+const die = (m) => { console.error('[sezs-zec]', m); process.exit(1) }
 
 if (!BIND_OK.test(RPC) || FORBIDDEN.test(RPC)) die('refusing non-loopback or public RPC')
 
@@ -38,7 +38,7 @@ const rpc = async (method, ...params) => {
   const res = await fetch(RPC, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '1.0', id: 'itl-zec', method, params }),
+    body: JSON.stringify({ jsonrpc: '1.0', id: 'sezs-zec', method, params }),
   })
   const j = await res.json()
   if (j.error) throw new Error(`${method}: ${j.error.message || JSON.stringify(j.error)}`)
@@ -46,10 +46,10 @@ const rpc = async (method, ...params) => {
 }
 
 const loadWasm = async () => {
-  const src = process.env.ITL_ZAFU_WASM
+  const src = process.env.SEZS_ZAFU_WASM
     || join(homedir(), 'abstract/terp-core/crates/zafu/packages/zcash-wasm')
   if (!existsSync(join(src, 'zafu_wasm.js'))) die('zafu wasm missing')
-  const dest = join(tmpdir(), `itl-zafu-wasm-node-${process.pid}`)
+  const dest = join(tmpdir(), `sezs-zafu-wasm-node-${process.pid}`)
   mkdirSync(join(dest, 'snippets/wasm-bindgen-rayon-stub/src'), { recursive: true })
   writeFileSync(join(dest, 'snippets/wasm-bindgen-rayon-stub/src/workerHelpers.js'),
     'export async function startWorkers() { throw new Error("no rayon") }\n')
@@ -154,8 +154,8 @@ const compactToDer = (compact) => {
 
 const signSighashes = async (sighashes, pubHex) => {
   const secp = await noble()
-  const { sha256 } = await import(pathToFileURL('/tmp/itl-pt28u/zec-nm/node_modules/@noble/hashes/sha2.js').href)
-  const { hmac } = await import(pathToFileURL('/tmp/itl-pt28u/zec-nm/node_modules/@noble/hashes/hmac.js').href)
+  const { sha256 } = await import(pathToFileURL('/tmp/sezs-pt28u/zec-nm/node_modules/@noble/hashes/sha2.js').href)
+  const { hmac } = await import(pathToFileURL('/tmp/sezs-pt28u/zec-nm/node_modules/@noble/hashes/hmac.js').href)
   if (secp.hashes) {
     if (!secp.hashes.sha256) secp.hashes.sha256 = sha256
     if (!secp.hashes.hmacSha256) secp.hashes.hmacSha256 = (k, ...ms) => hmac(sha256, k, secp.etc && secp.etc.concatBytes ? secp.etc.concatBytes(...ms) : ms[0])

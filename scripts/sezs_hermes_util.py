@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small helpers for itl_hermes_local.sh. Never print secrets."""
+"""Small helpers for sezs_hermes_local.sh. Never print secrets."""
 import json
 import re
 import sys
@@ -27,7 +27,7 @@ def txhash_from_logs(*paths):
 def print_health(*paths):
     t = "\n".join(Path(p).read_text(errors="replace") for p in paths)
     for ln in t.splitlines():
-        if re.search(r"healthy|unhealthy|warn|chain|penumbra|itl-local|error", ln, re.I) and not re.search(
+        if re.search(r"healthy|unhealthy|warn|chain|penumbra|sezs-local|error", ln, re.I) and not re.search(
             r"spend|mnemonic|seed|priv", ln, re.I
         ):
             print(ln[:200])

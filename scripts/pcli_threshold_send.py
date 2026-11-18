@@ -10,14 +10,14 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(os.environ.get("ITL_SESSION_ROOT", "/tmp/itl-session-real"))
+ROOT = Path(os.environ.get("SEZS_SESSION_ROOT", "/tmp/sezs-session-real"))
 PCLI = os.environ.get("PCLI_BIN", str(Path.home() / ".ict-rs/bins/pcli"))
 SEAT0 = str(ROOT / "pcli/seat0")
 SEAT1 = str(ROOT / "pcli/seat1")
-_dest_file = Path(os.environ.get("ITL_UM_DEST_FILE", str(ROOT / "pcli/dest1.addr")))
-DEST = os.environ.get("ITL_UM_DEST", _dest_file.read_text().strip() if _dest_file.exists() else "")
-AMOUNT = os.environ.get("ITL_UM_AMOUNT", "1penumbra")
-MEMO = os.environ.get("ITL_UM_MEMO", "")
+_dest_file = Path(os.environ.get("SEZS_UM_DEST_FILE", str(ROOT / "pcli/dest1.addr")))
+DEST = os.environ.get("SEZS_UM_DEST", _dest_file.read_text().strip() if _dest_file.exists() else "")
+AMOUNT = os.environ.get("SEZS_UM_AMOUNT", "1penumbra")
+MEMO = os.environ.get("SEZS_UM_MEMO", "")
 LOG = ROOT / "logs/pcli-threshold-send.summary"
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")

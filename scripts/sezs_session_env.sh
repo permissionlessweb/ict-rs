@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ITL / Speak-ez local session environment for ict-rs.
+# SEZS / Speak-ez local session environment for ict-rs.
 #
 # Spawns (or reuses) a loopback-only ephemeral stack:
 #   - single-node Terp (terpd + zk-wasmvm)
@@ -16,8 +16,8 @@
 # morocco-1, or mainnet. Does not print keys, seeds, or .env values.
 #
 # Usage:
-#   scripts/itl_session_env.sh up|health|status|seed|instantiate|down|teardown-check
-#   cargo run -p ict-rs --example itl_session_env -- up
+#   scripts/sezs_session_env.sh up|health|status|seed|instantiate|down|teardown-check
+#   cargo run -p ict-rs --example sezs_session_env -- up
 set -euo pipefail
 
 cmd="${1:-health}"
@@ -33,11 +33,11 @@ refuse_public() {
 }
 
 for v in PENUMBRA_PD_JOIN_URL JOIN_RPC PENUMBRA_RPC PD_JOIN HERMES_PENUMBRA_RPC \
-         ITL_ZIRC_RELAY ITL_FROST_BOUNCER ZCASH_DEVTOOL_SERVER ZAKURA_RPC; do
+         SEZS_ZIRC_RELAY SEZS_FROST_BOUNCER ZCASH_DEVTOOL_SERVER ZAKURA_RPC; do
   refuse_public "$v" "${!v:-}"
 done
 
-log() { printf '[itl-session] %s\n' "$*"; }
+log() { printf '[sezs-session] %s\n' "$*"; }
 
 need_loopback_bind() {
   # Every listen address we write must be loopback.
@@ -49,14 +49,14 @@ need_loopback_bind() {
 }
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-ROOT="${ITL_SESSION_ROOT:-${ITL_SESSION_ROOT_DEFAULT:-}}"
+ROOT="${SEZS_SESSION_ROOT:-${SEZS_SESSION_ROOT_DEFAULT:-}}"
 if [[ -z "$ROOT" ]]; then
-  if [[ -f /tmp/itl-session/current/session.json ]]; then
-    ROOT="$(python3 -c 'import json,sys; print(json.load(open("/tmp/itl-session/current/session.json")).get("root",""))' 2>/dev/null || true)"
+  if [[ -f /tmp/sezs-session/current/session.json ]]; then
+    ROOT="$(python3 -c 'import json,sys; print(json.load(open("/tmp/sezs-session/current/session.json")).get("root",""))' 2>/dev/null || true)"
   fi
 fi
 if [[ -z "$ROOT" ]]; then
-  ROOT="$(mktemp -d "${TMPDIR:-/tmp}/itl-session-XXXX")"
+  ROOT="$(mktemp -d "${TMPDIR:-/tmp}/sezs-session-XXXX")"
 fi
 mkdir -p "$ROOT/logs" "$ROOT/run" "$ROOT/data"
 chmod 700 "$ROOT" "$ROOT/run" 2>/dev/null || true
@@ -65,10 +65,10 @@ PIDFILE="$ROOT/run/pids"
 : > "$PIDFILE.entering" 2>/dev/null || true
 
 HOME_DIR="${HOME:-/Users/returniflost}"
-ITL_BINS="${ITL_BINS:-$HOME_DIR/.ict-rs/bins}"
-ITL_APP="${ITL_APP:-$HOME_DIR/abstract/itl-app/apps/itl}"
+SEZS_BINS="${SEZS_BINS:-$HOME_DIR/.ict-rs/bins}"
+SEZS_APP="${SEZS_APP:-$HOME_DIR/abstract/sezs-app/apps/sezs}"
 TERPD="${TERPD:-$HOME_DIR/abstract/terp-core/build/terpd}"
-LOCALTERP="$ITL_APP/dev/localterp/start.sh"
+LOCALTERP="$SEZS_APP/dev/localterp/start.sh"
 # Official / session-local binaries. Never print their contents.
 pick_bin() {
   local var="$1" candidate="$2"
@@ -79,22 +79,22 @@ pick_bin() {
     printf -v "$var" '%s' "$candidate"
   fi
 }
-pick_bin ZAKURAD_BIN "$ITL_BINS/zakurad"
-pick_bin PD_BIN "$ITL_BINS/pd"
-pick_bin PCLI_BIN "$ITL_BINS/pcli"
-pick_bin COMETBFT_BIN "$ITL_BINS/cometbft"
-pick_bin LIGHTWALLETD_BIN "$ITL_BINS/lightwalletd"
-pick_bin HERMES_BIN "$ITL_BINS/hermes"
+pick_bin ZAKURAD_BIN "$SEZS_BINS/zakurad"
+pick_bin PD_BIN "$SEZS_BINS/pd"
+pick_bin PCLI_BIN "$SEZS_BINS/pcli"
+pick_bin COMETBFT_BIN "$SEZS_BINS/cometbft"
+pick_bin LIGHTWALLETD_BIN "$SEZS_BINS/lightwalletd"
+pick_bin HERMES_BIN "$SEZS_BINS/hermes"
 pick_bin KMS_BIN "$HOME_DIR/abstract/terp-core/crates/kms/build/kms"
 
-# Default ports: reuse the established ITL loopback map when free, else keep them
-# if ITL_SESSION_REUSE=1 (default) and a service is already healthy.
+# Default ports: reuse the established SEZS loopback map when free, else keep them
+# if SEZS_SESSION_REUSE=1 (default) and a service is already healthy.
 BIND="127.0.0.1"
-TERP_CHAIN_ID="${ITL_CHAIN_ID:-itl-local-1}"
-TERP_RPC_PORT="${ITL_RPC_PORT:-26657}"
-TERP_P2P_PORT="${ITL_P2P_PORT:-26656}"
-TERP_LCD_PORT="${ITL_LCD_PORT:-1317}"
-TERP_GRPC_PORT="${ITL_GRPC_PORT:-9090}"
+TERP_CHAIN_ID="${SEZS_CHAIN_ID:-sezs-local-1}"
+TERP_RPC_PORT="${SEZS_RPC_PORT:-26657}"
+TERP_P2P_PORT="${SEZS_P2P_PORT:-26656}"
+TERP_LCD_PORT="${SEZS_LCD_PORT:-1317}"
+TERP_GRPC_PORT="${SEZS_GRPC_PORT:-9090}"
 ZAKURA_RPC_PORT="${ZAKURA_RPC_PORT:-18232}"
 ZAKURA_P2P_PORT="${ZAKURA_P2P_PORT:-18233}"
 ZAKURA_METRICS_PORT="${ZAKURA_METRICS_PORT:-19901}"
@@ -105,10 +105,10 @@ PENUMBRA_ABCI_PORT="${PENUMBRA_ABCI_PORT:-27658}"
 PENUMBRA_PRIVVAL_PORT="${PENUMBRA_PRIVVAL_PORT:-27659}"
 PENUMBRA_GRPC_PORT="${PENUMBRA_GRPC_PORT:-28080}"
 PENUMBRA_METRICS_PORT="${PENUMBRA_METRICS_PORT:-19000}"
-NEXT_PORT="${ITL_NEXT_PORT:-3051}"
-SPLASH_PORT="${ITL_SPLASH_PORT:-3052}"
-RELAY_PORT="${ITL_RELAY_PORT:-3053}"
-BOUNCER_PORT="${ITL_BOUNCER_PORT:-3055}"
+NEXT_PORT="${SEZS_NEXT_PORT:-3051}"
+SPLASH_PORT="${SEZS_SPLASH_PORT:-3052}"
+RELAY_PORT="${SEZS_RELAY_PORT:-3053}"
+BOUNCER_PORT="${SEZS_BOUNCER_PORT:-3055}"
 FROSTD_PORT="${FROSTD_LITE_PORT:-3056}"
 
 need_loopback_bind "$BIND:$TERP_RPC_PORT"
@@ -168,18 +168,18 @@ pd_grpc_ok = port_up(os.environ.get("PENUMBRA_GRPC_PORT", "28080"))
 data = {
     "root": root,
     "bind": "127.0.0.1",
-    "terp": {"chain_id": os.environ.get("ITL_CHAIN_ID", "itl-local-1"),
-             "rpc": f"http://127.0.0.1:{os.environ.get('ITL_RPC_PORT','26657')}",
-             "lcd": f"http://127.0.0.1:{os.environ.get('ITL_LCD_PORT','1317')}",
-             "grpc": f"127.0.0.1:{os.environ.get('ITL_GRPC_PORT','9090')}"},
+    "terp": {"chain_id": os.environ.get("SEZS_CHAIN_ID", "sezs-local-1"),
+             "rpc": f"http://127.0.0.1:{os.environ.get('SEZS_RPC_PORT','26657')}",
+             "lcd": f"http://127.0.0.1:{os.environ.get('SEZS_LCD_PORT','1317')}",
+             "grpc": f"127.0.0.1:{os.environ.get('SEZS_GRPC_PORT','9090')}"},
     "zakura": {"rpc": f"http://127.0.0.1:{os.environ.get('ZAKURA_RPC_PORT','18232')}", "lightwalletd": f"http://127.0.0.1:{os.environ.get('LIGHTWALLETD_PORT','19067')}", "ok": zakura_ok, "lightwalletd_ok": lwd_ok},
     "penumbra": {"rpc": f"http://127.0.0.1:{os.environ.get('PENUMBRA_RPC_PORT','27657')}",
                  "grpc": f"http://127.0.0.1:{os.environ.get('PENUMBRA_GRPC_PORT','28080')}", "pd": f"http://127.0.0.1:{os.environ.get('PENUMBRA_GRPC_PORT','28080')}", "ok": pd_ok and pd_grpc_ok},
     "backends": {
-        "next": f"http://127.0.0.1:{os.environ.get('ITL_NEXT_PORT','3051')}",
-        "splash": f"http://127.0.0.1:{os.environ.get('ITL_SPLASH_PORT','3052')}",
-        "minirelay": f"http://127.0.0.1:{os.environ.get('ITL_RELAY_PORT','3053')}",
-        "bouncer": f"http://127.0.0.1:{os.environ.get('ITL_BOUNCER_PORT','3055')}",
+        "next": f"http://127.0.0.1:{os.environ.get('SEZS_NEXT_PORT','3051')}",
+        "splash": f"http://127.0.0.1:{os.environ.get('SEZS_SPLASH_PORT','3052')}",
+        "minirelay": f"http://127.0.0.1:{os.environ.get('SEZS_RELAY_PORT','3053')}",
+        "bouncer": f"http://127.0.0.1:{os.environ.get('SEZS_BOUNCER_PORT','3055')}",
         "frostd_lite": f"http://127.0.0.1:{os.environ.get('FROSTD_LITE_PORT','3056')}",
     },
     "relayers": {
@@ -190,7 +190,7 @@ data = {
 }
 pathlib.Path(out).write_text(json.dumps(data, indent=2) + "\n")
 # convenience pointer (no secrets)
-ptr = pathlib.Path("/tmp/itl-session/current")
+ptr = pathlib.Path("/tmp/sezs-session/current")
 ptr.mkdir(parents=True, exist_ok=True)
 (ptr / "session.json").write_text(json.dumps({"root": root, "session": str(out)}) + "\n")
 print("session written", out)
@@ -214,7 +214,7 @@ do_health() {
   local fails=0
   status_one terp-rpc "$TERP_RPC_PORT" || fails=$((fails+1))
   status_one terp-lcd "$TERP_LCD_PORT" http "http://$BIND:$TERP_LCD_PORT/cosmos/base/tendermint/v1beta1/node_info" || fails=$((fails+1))
-  status_one splash "$SPLASH_PORT" http "http://$BIND:$SPLASH_PORT/itl/session/me" || fails=$((fails+1))
+  status_one splash "$SPLASH_PORT" http "http://$BIND:$SPLASH_PORT/sezs/session/me" || fails=$((fails+1))
   status_one minirelay "$RELAY_PORT" http "http://$BIND:$RELAY_PORT/health" || fails=$((fails+1))
   status_one bouncer "$BOUNCER_PORT" http "http://$BIND:$BOUNCER_PORT/bouncer/health" || fails=$((fails+1))
   status_one frostd-lite "$FROSTD_PORT" http "http://$BIND:$FROSTD_PORT/health" || fails=$((fails+1))
@@ -270,18 +270,18 @@ start_terp() {
     log "localterp start.sh missing — skip terp spawn"
     return 1
   fi
-  local home="${ITL_LOCALTERP_HOME:-$ROOT/terp}"
+  local home="${SEZS_LOCALTERP_HOME:-$ROOT/terp}"
   mkdir -p "$home"
   chmod 700 "$home"
   log "starting terpd via localterp (loopback only, home under session root)"
-  ITL_LOCALTERP_HOME="$home" \
-  ITL_CHAIN_ID="$TERP_CHAIN_ID" \
-  ITL_RPC_ADDR="tcp://$BIND:$TERP_RPC_PORT" \
-  ITL_P2P_ADDR="tcp://$BIND:$TERP_P2P_PORT" \
-  ITL_API_ADDR="tcp://$BIND:$TERP_LCD_PORT" \
-  ITL_GRPC_ADDR="$BIND:$TERP_GRPC_PORT" \
+  SEZS_LOCALTERP_HOME="$home" \
+  SEZS_CHAIN_ID="$TERP_CHAIN_ID" \
+  SEZS_RPC_ADDR="tcp://$BIND:$TERP_RPC_PORT" \
+  SEZS_P2P_ADDR="tcp://$BIND:$TERP_P2P_PORT" \
+  SEZS_API_ADDR="tcp://$BIND:$TERP_LCD_PORT" \
+  SEZS_GRPC_ADDR="$BIND:$TERP_GRPC_PORT" \
   TERPD="$TERPD" \
-  ITL_BOOT_OUT="$ROOT/terp-boot.json" \
+  SEZS_BOOT_OUT="$ROOT/terp-boot.json" \
   bash "$LOCALTERP" >"$ROOT/logs/terp-start.log" 2>&1 || {
     log "localterp start failed (see logs/terp-start.log, no secrets printed here)"
     return 1
@@ -308,16 +308,16 @@ start_zakura() {
   # so lightwalletd can connect. Matches the ict-rs corridor activations.
   mkdir -p "$cfgdir/state"
   chmod 700 "$cfgdir/state"
-  if [[ -z "${ITL_ZEC_MINER_ADDRESS:-}" && -n "${ITL_ZEC_MINER_ADDRESS_FILE:-}" && -f "${ITL_ZEC_MINER_ADDRESS_FILE}" ]]; then
-    ITL_ZEC_MINER_ADDRESS="$(tr -d "[:space:]" < "${ITL_ZEC_MINER_ADDRESS_FILE}")"
+  if [[ -z "${SEZS_ZEC_MINER_ADDRESS:-}" && -n "${SEZS_ZEC_MINER_ADDRESS_FILE:-}" && -f "${SEZS_ZEC_MINER_ADDRESS_FILE}" ]]; then
+    SEZS_ZEC_MINER_ADDRESS="$(tr -d "[:space:]" < "${SEZS_ZEC_MINER_ADDRESS_FILE}")"
   fi
-  if [[ -z "${ITL_ZEC_MINER_ADDRESS:-}" && -f "$ROOT/zec-frost/miner.addr" ]]; then
-    ITL_ZEC_MINER_ADDRESS="$(tr -d "[:space:]" < "$ROOT/zec-frost/miner.addr")"
+  if [[ -z "${SEZS_ZEC_MINER_ADDRESS:-}" && -f "$ROOT/zec-frost/miner.addr" ]]; then
+    SEZS_ZEC_MINER_ADDRESS="$(tr -d "[:space:]" < "$ROOT/zec-frost/miner.addr")"
   fi
   local miner_on=false
-  case "${ITL_ZAKURA_INTERNAL_MINER:-false}" in 1|true|TRUE|yes) miner_on=true ;; esac
+  case "${SEZS_ZAKURA_INTERNAL_MINER:-false}" in 1|true|TRUE|yes) miner_on=true ;; esac
   cat >"$cfgdir/zakurad.toml" <<EOF
-# Generated by itl_session_env.sh — session-local regtest, 127.0.0.1 only.
+# Generated by sezs_session_env.sh — session-local regtest, 127.0.0.1 only.
 [network]
 network = "Regtest"
 listen_addr = "127.0.0.1:${ZAKURA_P2P_PORT}"
@@ -354,7 +354,7 @@ endpoint_addr = "127.0.0.1:${ZAKURA_METRICS_PORT}"
 
 [mining]
 internal_miner = ${miner_on}
-miner_address = "${ITL_ZEC_MINER_ADDRESS:-tmLPctKo9j49rtCSKpwEBpLBeykiTGomGQs}"
+miner_address = "${SEZS_ZEC_MINER_ADDRESS:-tmLPctKo9j49rtCSKpwEBpLBeykiTGomGQs}"
 
 [tracing]
 filter = "info"
@@ -398,8 +398,8 @@ start_lightwalletd() {
     --http-bind-addr "$BIND:19068" \
     --rpchost "$BIND" \
     --rpcport "$ZAKURA_RPC_PORT" \
-    --rpcuser itl \
-    --rpcpassword itl \
+    --rpcuser sezs \
+    --rpcpassword sezs \
     --no-backend-check \
     --data-dir "$ROOT/lightwalletd" \
     --log-file "$ROOT/logs/lightwalletd.log" \
@@ -441,7 +441,7 @@ start_penumbra() {
   fi
   KEEP_RUNNING=1 \
   PENUMBRA_ROOT="$ROOT/penumbra" \
-  CHAIN_ID="${PENUMBRA_CHAIN_ID:-penumbra-itl-local}" \
+  CHAIN_ID="${PENUMBRA_CHAIN_ID:-penumbra-sezs-local}" \
   RPC_PORT="$PENUMBRA_RPC_PORT" \
   P2P_PORT="$PENUMBRA_P2P_PORT" \
   ABCI_PORT="$PENUMBRA_ABCI_PORT" \
@@ -524,10 +524,10 @@ start_hermes() {
     return 0
   fi
   log "Hermes: loopback Penumbra↔Terp ICS-20 only (no Zcash packet relayer)."
-  local helper="$HERE/itl_hermes_local.sh"
+  local helper="$HERE/sezs_hermes_local.sh"
   if [[ -x "$helper" ]]; then
-    ITL_SESSION_ROOT="$ROOT" HERMES_BIN="$HERMES_BIN" PCLI_BIN="${PCLI_BIN:-}" \
-    TERPD="$TERPD" PENUMBRA_CHAIN_ID="${PENUMBRA_CHAIN_ID:-penumbra-itl-local}" \
+    SEZS_SESSION_ROOT="$ROOT" HERMES_BIN="$HERMES_BIN" PCLI_BIN="${PCLI_BIN:-}" \
+    TERPD="$TERPD" PENUMBRA_CHAIN_ID="${PENUMBRA_CHAIN_ID:-penumbra-sezs-local}" \
     PENUMBRA_RPC_PORT="$PENUMBRA_RPC_PORT" PENUMBRA_GRPC_PORT="$PENUMBRA_GRPC_PORT" \
       bash "$helper" prepare || log "hermes prepare failed (see $ROOT/hermes, not secrets)"
   fi
@@ -546,8 +546,8 @@ start_hermes() {
 }
 
 start_backends() {
-  if [[ ! -d "$ITL_APP" ]]; then
-    log "ITL_APP missing at expected path — cannot start backends"
+  if [[ ! -d "$SEZS_APP" ]]; then
+    log "SEZS_APP missing at expected path — cannot start backends"
     return 1
   fi
   # Prefer nvm 24 when present; do not print toolchain trivia beyond the version used.
@@ -562,22 +562,22 @@ start_backends() {
     return 1
   fi
 
-  export ITL_ZIRC_RELAY="http://$BIND:$RELAY_PORT"
-  export ITL_FROST_BOUNCER="http://$BIND:$BOUNCER_PORT"
+  export SEZS_ZIRC_RELAY="http://$BIND:$RELAY_PORT"
+  export SEZS_FROST_BOUNCER="http://$BIND:$BOUNCER_PORT"
   export FROSTD_LITE_PORT="$FROSTD_PORT"
   export BOUNCER_PORT
   export RELAY_URL="http://$BIND:$RELAY_PORT"
   export FROST_RELAY_URL="http://$BIND:$FROSTD_PORT"
-  export ITL_SPLASH=1
+  export SEZS_SPLASH=1
   export NODE_ENV="${NODE_ENV:-development}"
-  export ITL_SPLASH_PORT="$SPLASH_PORT"
-  export ITL_SPLASH_APP="http://$BIND:$NEXT_PORT"
-  refuse_public ITL_ZIRC_RELAY "$ITL_ZIRC_RELAY"
-  refuse_public ITL_FROST_BOUNCER "$ITL_FROST_BOUNCER"
+  export SEZS_SPLASH_PORT="$SPLASH_PORT"
+  export SEZS_SPLASH_APP="http://$BIND:$NEXT_PORT"
+  refuse_public SEZS_ZIRC_RELAY "$SEZS_ZIRC_RELAY"
+  refuse_public SEZS_FROST_BOUNCER "$SEZS_FROST_BOUNCER"
 
   if ! http_up "http://$BIND:$FROSTD_PORT/health"; then
     log "starting frostd-lite on $BIND:$FROSTD_PORT"
-    nohup node "$ITL_APP/dev/frost-relay/frostd-lite.mjs" >"$ROOT/logs/frostd-lite.log" 2>&1 &
+    nohup node "$SEZS_APP/dev/frost-relay/frostd-lite.mjs" >"$ROOT/logs/frostd-lite.log" 2>&1 &
     record_pid frostd-lite "$!" 1
   else
     log "reusing frostd-lite"
@@ -585,14 +585,14 @@ start_backends() {
   fi
 
   if ! http_up "http://$BIND:$RELAY_PORT/health"; then
-    if [[ -x "$ITL_APP/dev/minirelay-loopback/target/release/itl-minirelay-loopback" ]]; then
+    if [[ -x "$SEZS_APP/dev/minirelay-loopback/target/release/sezs-minirelay-loopback" ]]; then
       log "starting minirelay on $BIND:$RELAY_PORT"
       MINIRELAY_BIND="$BIND" MINIRELAY_PORT="$RELAY_PORT" \
-        nohup "$ITL_APP/dev/minirelay-loopback/target/release/itl-minirelay-loopback" \
+        nohup "$SEZS_APP/dev/minirelay-loopback/target/release/sezs-minirelay-loopback" \
         >"$ROOT/logs/minirelay.log" 2>&1 &
       record_pid minirelay "$!" 1
     else
-      log "minirelay binary missing — skip (build itl-minirelay-loopback)"
+      log "minirelay binary missing — skip (build sezs-minirelay-loopback)"
     fi
   else
     log "reusing minirelay"
@@ -601,24 +601,24 @@ start_backends() {
 
   if ! http_up "http://$BIND:$BOUNCER_PORT/bouncer/health"; then
     log "starting bouncer on $BIND:$BOUNCER_PORT"
-    nohup node "$ITL_APP/dev/bouncer/serve.mjs" >"$ROOT/logs/bouncer.log" 2>&1 &
+    nohup node "$SEZS_APP/dev/bouncer/serve.mjs" >"$ROOT/logs/bouncer.log" 2>&1 &
     record_pid bouncer "$!" 1
   else
     log "reusing bouncer"
     record_pid bouncer "reuse" 0
   fi
 
-  if ! http_up "http://$BIND:$SPLASH_PORT/itl/session/me"; then
+  if ! http_up "http://$BIND:$SPLASH_PORT/sezs/session/me"; then
     log "starting splash on $BIND:$SPLASH_PORT"
-    ITL_SPLASH_DIR="${ITL_SPLASH_DIR:-$ROOT/splash}" \
-      nohup node "$ITL_APP/dev/splash/server.mjs" >"$ROOT/logs/splash.log" 2>&1 &
+    SEZS_SPLASH_DIR="${SEZS_SPLASH_DIR:-$ROOT/splash}" \
+      nohup node "$SEZS_APP/dev/splash/server.mjs" >"$ROOT/logs/splash.log" 2>&1 &
     record_pid splash "$!" 1
   else
     log "reusing splash"
     record_pid splash "reuse" 0
   fi
 
-  # Root publisher lives inside splash when ITL_V2_ROOT_CONTRACT is set.
+  # Root publisher lives inside splash when SEZS_V2_ROOT_CONTRACT is set.
   # Payment watchers for real ZEC/UM are wired in a later stage; this stage
   # only reserves the process slot.
 }
@@ -626,7 +626,7 @@ start_backends() {
 wait_core() {
   local i
   for i in $(seq 1 40); do
-    if http_up "http://$BIND:$SPLASH_PORT/itl/session/me" \
+    if http_up "http://$BIND:$SPLASH_PORT/sezs/session/me" \
        && http_up "http://$BIND:$BOUNCER_PORT/bouncer/health"; then
       return 0
     fi
@@ -636,7 +636,7 @@ wait_core() {
 }
 
 
-# ITL loopback ports this session may own. Never include hs-preview
+# SEZS loopback ports this session may own. Never include hs-preview
 # (47080/47090/47658) or a shared docs server on :3054.
 SESSION_PORTS=(
   "$TERP_RPC_PORT" "$TERP_P2P_PORT" "$TERP_LCD_PORT" "$TERP_GRPC_PORT"
@@ -688,13 +688,13 @@ PY
 }
 
 export_event_env() {
-  export ITL_SESSION_ROOT="$ROOT"
-  export ITL_SPLASH_DIR="${ITL_SPLASH_DIR:-$ROOT/splash}"
-  export ITL_ADMIN_FROST_DIR="${ITL_ADMIN_FROST_DIR:-$ROOT/admin-frost}"
-  export ITL_V2_KEYRING_HOME="${ITL_V2_KEYRING_HOME:-${ITL_LOCALTERP_HOME:-$ROOT/terp}}"
-  export ITL_V2_NODE="tcp://$BIND:$TERP_RPC_PORT"
-  export ITL_V2_CHAIN_ID="$TERP_CHAIN_ID"
-  export ITL_LCD="http://$BIND:$TERP_LCD_PORT"
+  export SEZS_SESSION_ROOT="$ROOT"
+  export SEZS_SPLASH_DIR="${SEZS_SPLASH_DIR:-$ROOT/splash}"
+  export SEZS_ADMIN_FROST_DIR="${SEZS_ADMIN_FROST_DIR:-$ROOT/admin-frost}"
+  export SEZS_V2_KEYRING_HOME="${SEZS_V2_KEYRING_HOME:-${SEZS_LOCALTERP_HOME:-$ROOT/terp}}"
+  export SEZS_V2_NODE="tcp://$BIND:$TERP_RPC_PORT"
+  export SEZS_V2_CHAIN_ID="$TERP_CHAIN_ID"
+  export SEZS_LCD="http://$BIND:$TERP_LCD_PORT"
   if [[ -f "$ROOT/terp-boot.json" ]]; then
     eval "$(python3 - "$ROOT/terp-boot.json" << 'PY'
 import json, sys, shlex
@@ -702,15 +702,15 @@ d = json.load(open(sys.argv[1]))
 def exp(name, val):
     if val:
         print(f"export {name}={shlex.quote(str(val))}")
-exp("ITL_V2_ROOT_CONTRACT", d.get("contract"))
-exp("ITL_EVENT_CONTRACT", d.get("contract"))
-exp("ITL_COORD_GROUP", d.get("coordinators"))
-exp("ITL_USHER_GROUP", d.get("ushers"))
-exp("ITL_GUEST_ROOT_VK", d.get("guestRootVk"))
+exp("SEZS_V2_ROOT_CONTRACT", d.get("contract"))
+exp("SEZS_EVENT_CONTRACT", d.get("contract"))
+exp("SEZS_COORD_GROUP", d.get("coordinators"))
+exp("SEZS_USHER_GROUP", d.get("ushers"))
+exp("SEZS_GUEST_ROOT_VK", d.get("guestRootVk"))
 PY
 )"
-    export ITL_V2_ROOT_SIGNER="${ITL_V2_ROOT_SIGNER:-frost}"
-    export ITL_V2_KEY_NAME="${ITL_V2_KEY_NAME:-coord}"
+    export SEZS_V2_ROOT_SIGNER="${SEZS_V2_ROOT_SIGNER:-frost}"
+    export SEZS_V2_KEY_NAME="${SEZS_V2_KEY_NAME:-coord}"
   fi
   if [[ -f "$ROOT/ticket-dests.env" ]]; then
     set -a
@@ -732,12 +732,12 @@ instantiate_event() {
     log "terp RPC is down — skip event instantiate"
     return 1
   fi
-  local admin="${ITL_ADMIN_FROST_DIR:-$ROOT/admin-frost}"
+  local admin="${SEZS_ADMIN_FROST_DIR:-$ROOT/admin-frost}"
   mkdir -p "$admin"
   chmod 700 "$admin"
   if [[ ! -f "$admin/meta.json" ]]; then
     log "running session admin FROST DKG (2-of-3); verifying key only will be printed"
-    if ! node "$ITL_APP/src/frost/admin-set.mjs" dkg --dir "$admin" >"$ROOT/logs/admin-frost-dkg.json" 2>"$ROOT/logs/admin-frost-dkg.log"; then
+    if ! node "$SEZS_APP/src/frost/admin-set.mjs" dkg --dir "$admin" >"$ROOT/logs/admin-frost-dkg.json" 2>"$ROOT/logs/admin-frost-dkg.log"; then
       log "admin FROST DKG failed (see logs/admin-frost-dkg.log)"
       return 1
     fi
@@ -750,12 +750,12 @@ instantiate_event() {
     return 1
   fi
   log "instantiating a fresh event contract for this session"
-  ITL_LOCALTERP_HOME="${ITL_LOCALTERP_HOME:-$ROOT/terp}" \
-  ITL_BOOT_OUT="$ROOT/terp-boot.json" \
-  ITL_GUEST_ROOT_VK="$vk" \
-  ITL_CHAIN_ID="$TERP_CHAIN_ID" \
-  ITL_V2_TERPD="$TERPD" \
-    node "$ITL_APP/dev/localterp/upgrade-v2.mjs" >"$ROOT/logs/upgrade-v2.out" 2>"$ROOT/logs/upgrade-v2.log" || {
+  SEZS_LOCALTERP_HOME="${SEZS_LOCALTERP_HOME:-$ROOT/terp}" \
+  SEZS_BOOT_OUT="$ROOT/terp-boot.json" \
+  SEZS_GUEST_ROOT_VK="$vk" \
+  SEZS_CHAIN_ID="$TERP_CHAIN_ID" \
+  SEZS_V2_TERPD="$TERPD" \
+    node "$SEZS_APP/dev/localterp/upgrade-v2.mjs" >"$ROOT/logs/upgrade-v2.out" 2>"$ROOT/logs/upgrade-v2.log" || {
       log "upgrade-v2 failed (see logs/upgrade-v2.log, no secrets printed here)"
       return 1
     }
@@ -792,7 +792,7 @@ import json, sys, urllib.request
 host, port, outp = sys.argv[1], sys.argv[2], sys.argv[3]
 url = f"http://{host}:{port}"
 def rpc(method, params=None):
-    body = json.dumps({"jsonrpc": "1.0", "id": "itl", "method": method, "params": params or []}).encode()
+    body = json.dumps({"jsonrpc": "1.0", "id": "sezs", "method": method, "params": params or []}).encode()
     req = urllib.request.Request(url, data=body, headers={"content-type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -866,8 +866,8 @@ do_down() {
   else
     log "no pid list; nothing owned to stop"
   fi
-  if [[ "${ITL_SESSION_FORCE_DOWN:-0}" == "1" ]]; then
-    log "FORCE_DOWN: stopping ITL loopback ports (hs-preview left alone)"
+  if [[ "${SEZS_SESSION_FORCE_DOWN:-0}" == "1" ]]; then
+    log "FORCE_DOWN: stopping SEZS loopback ports (hs-preview left alone)"
     local port
     for port in "${SESSION_PORTS[@]}"; do
       stop_loopback_port "$port"

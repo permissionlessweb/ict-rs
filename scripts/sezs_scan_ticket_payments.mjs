@@ -1,5 +1,5 @@
 /**
- * Scan the local Zakura and Penumbra nodes for ticket memos (`itl1:` + 32-byte
+ * Scan the local Zakura and Penumbra nodes for ticket memos (`sezs1:` + 32-byte
  * commitment). Prints a JSON object `{ hits, balances? }` with txids only —
  * never viewing keys, seeds, or full addresses.
  */
@@ -9,8 +9,8 @@ import { dirname, join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
-const ROOT = process.env.ITL_SESSION_ROOT || ''
-const RPC = process.env.ITL_ZAKURA_RPC || 'http://127.0.0.1:18232'
+const ROOT = process.env.SEZS_SESSION_ROOT || ''
+const RPC = process.env.SEZS_ZAKURA_RPC || 'http://127.0.0.1:18232'
 const PCLI = process.env.PCLI_BIN || join(process.env.HOME || '', '.ict-rs/bins/pcli')
 const HOME = process.env.HOME || ''
 
@@ -32,10 +32,10 @@ if (!ROOT || !existsSync(join(ROOT, 'session.json'))) die('no_session')
 if (!loopback(RPC)) die('rpc_refused')
 
 const loadWasm = async () => {
-  const src = process.env.ITL_ZAFU_WASM
+  const src = process.env.SEZS_ZAFU_WASM
     || join(homedir(), 'abstract/terp-core/crates/zafu/packages/zcash-wasm')
   if (!existsSync(join(src, 'zafu_wasm.js'))) die('wasm_missing')
-  const dest = join(tmpdir(), `itl-zafu-wasm-scan-${process.pid}`)
+  const dest = join(tmpdir(), `sezs-zafu-wasm-scan-${process.pid}`)
   mkdirSync(join(dest, 'snippets/wasm-bindgen-rayon-stub/src'), { recursive: true })
   writeFileSync(join(dest, 'snippets/wasm-bindgen-rayon-stub/src/workerHelpers.js'),
     'export async function startWorkers() { throw new Error("no rayon") }\n')
@@ -71,7 +71,7 @@ const hexToBytes = (hex) => Buffer.from(String(hex).replace(/^0x/, ''), 'hex')
 
 const parseItl1Commitment = (text) => {
   const s = String(text || '').trim()
-  const m = s.match(/^itl1:([0-9a-fA-F]{64})$/)
+  const m = s.match(/^sezs1:([0-9a-fA-F]{64})$/)
   return m ? m[1].toLowerCase() : null
 }
 
@@ -131,12 +131,12 @@ const scanZec = async () => {
   const info = await rpc('getblockchaininfo')
   const tip = Number(info.blocks || info.headers || 0)
   const cur = loadCursor()
-  const lookback = Number(process.env.ITL_ZEC_SCAN_LOOKBACK || 160)
+  const lookback = Number(process.env.SEZS_ZEC_SCAN_LOOKBACK || 160)
   let start = Math.max(1, tip - lookback)
   if (cur.zecHeight) start = Math.max(1, Math.min(cur.zecHeight + 1, start))
   // Always re-scan a short tail in case a tx was still unconfirmed.
   start = Math.max(1, Math.min(start, Math.max(1, tip - 16)))
-  const extra = String(process.env.ITL_ZEC_SCAN_TXIDS || '')
+  const extra = String(process.env.SEZS_ZEC_SCAN_TXIDS || '')
     .split(',')
     .map((s) => s.trim())
     .filter((s) => /^[0-9a-f]{64}$/i.test(s))
@@ -222,11 +222,11 @@ const parseUmTx = (text, txid) => {
   // Prefer explicit memo lines; never treat hex keys as memos.
   const lines = blob.split(/\r?\n/)
   for (const ln of lines) {
-    const m = ln.match(/(?:memo|Memo)\s*[:=]\s*["']?(itl1:[0-9a-fA-F]{64})/i)
+    const m = ln.match(/(?:memo|Memo)\s*[:=]\s*["']?(sezs1:[0-9a-fA-F]{64})/i)
     if (m) hits.push({ rail: 'penumbra', commitment: m[1].slice(5).toLowerCase(), txid })
   }
   if (!hits.length) {
-    const all = blob.match(/itl1:([0-9a-fA-F]{64})/g) || []
+    const all = blob.match(/sezs1:([0-9a-fA-F]{64})/g) || []
     for (const m of all) hits.push({ rail: 'penumbra', commitment: m.slice(5).toLowerCase(), txid })
   }
   return hits
@@ -245,7 +245,7 @@ const parseBalance = (text) => {
 }
 
 const umHomes = () => {
-  const named = process.env.ITL_UM_VIEW_HOME
+  const named = process.env.SEZS_UM_VIEW_HOME
   const cands = [
     named,
     join(ROOT, 'pcli/artist'),
@@ -311,7 +311,7 @@ const main = async () => {
     ok: true,
     hits: uniqueHits([...(zec.hits || []), ...(um.hits || [])]),
   }
-  if (wantBal || process.env.ITL_SCAN_BALANCES === '1') {
+  if (wantBal || process.env.SEZS_SCAN_BALANCES === '1') {
     report.balances = {
       zec: { ironwoodZat: zec.ironwoodZat, tip: zec.tip },
       um: um.balances || {},

@@ -6,19 +6,19 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 
-const ROOT = process.env.ITL_SESSION_ROOT || ''
-const SPLASH = process.env.ITL_SPLASH_URL || 'http://127.0.0.1:3052'
-const PAY_AMOUNT = process.env.ITL_PAYROLL_AMOUNT || '0.01'
+const ROOT = process.env.SEZS_SESSION_ROOT || ''
+const SPLASH = process.env.SEZS_SPLASH_URL || 'http://127.0.0.1:3052'
+const PAY_AMOUNT = process.env.SEZS_PAYROLL_AMOUNT || '0.01'
 const PCLI = process.env.PCLI_BIN || join(process.env.HOME || '', '.ict-rs/bins/pcli')
-const RPC = process.env.ITL_ZAKURA_RPC || 'http://127.0.0.1:18232'
+const RPC = process.env.SEZS_ZAKURA_RPC || 'http://127.0.0.1:18232'
 if (!ROOT) {
-  console.error('FAIL ITL_SESSION_ROOT required')
+  console.error('FAIL SEZS_SESSION_ROOT required')
   process.exit(1)
 }
 
 const json = async (path, { method = 'GET', body, as, timeoutMs = 30_000 } = {}) => {
-  const headers = { 'content-type': 'application/json', 'x-itl-splash': '1' }
-  if (as) headers.cookie = `itl_splash=${as}`
+  const headers = { 'content-type': 'application/json', 'x-sezs-splash': '1' }
+  if (as) headers.cookie = `sezs_splash=${as}`
   const ac = new AbortController()
   const t = setTimeout(() => ac.abort(), timeoutMs)
   try {
@@ -84,27 +84,27 @@ const main = async () => {
   console.log('dest prefixes', d.zecPrefix, d.umPrefix)
   console.log('balances before', JSON.stringify(before))
 
-  const inv = await json('/itl/payroll/invites', { method: 'POST', as: 'admin-1', body: { role: 'artist', label: 'Lab payout' } })
+  const inv = await json('/sezs/payroll/invites', { method: 'POST', as: 'admin-1', body: { role: 'artist', label: 'Lab payout' } })
   if (!inv.data?.ok) throw new Error('invite: ' + (inv.data?.error || inv.status))
   const key = inv.data.key || inv.data.registrationKey || inv.data.invite?.key
   if (!key) throw new Error('invite missing key')
-  const reg = await json('/itl/payroll/register', {
+  const reg = await json('/sezs/payroll/register', {
     method: 'POST',
     body: { registrationKey: key, displayName: 'Lab artist', zec: d.zec, um: d.um },
   })
   if (!reg.data?.ok) throw new Error('register: ' + (reg.data?.error || reg.status))
   const participantId = reg.data.participant?.id
-  await json('/itl/payroll/amounts', {
+  await json('/sezs/payroll/amounts', {
     method: 'POST', as: 'admin-1',
     body: { roleAmounts: { artist: PAY_AMOUNT }, amounts: [{ id: participantId, amount: PAY_AMOUNT }] },
   })
-  const proposed = await json('/itl/payroll/batches', { method: 'POST', as: 'admin-1', body: { note: 'real local-chain payout' } })
+  const proposed = await json('/sezs/payroll/batches', { method: 'POST', as: 'admin-1', body: { note: 'real local-chain payout' } })
   if (!proposed.data?.ok) throw new Error('propose: ' + (proposed.data?.error || proposed.status))
   const batchId = proposed.data.batch?.id
-  const frost = await json('/itl/payroll/batches/frost', { method: 'POST', as: 'admin-1', body: { batchId }, timeoutMs: 180_000 })
+  const frost = await json('/sezs/payroll/batches/frost', { method: 'POST', as: 'admin-1', body: { batchId }, timeoutMs: 180_000 })
   if (!frost.data?.ok) throw new Error('frost: ' + (frost.data?.error || frost.status))
   console.log('frost signed', frost.data.batch?.status, 'via', frost.data.via)
-  const executed = await json('/itl/payroll/batches/execute', { method: 'POST', as: 'admin-1', body: { batchId }, timeoutMs: 16 * 60 * 1000 })
+  const executed = await json('/sezs/payroll/batches/execute', { method: 'POST', as: 'admin-1', body: { batchId }, timeoutMs: 16 * 60 * 1000 })
   const exec = {
     ok: executed.data?.ok === true,
     error: executed.data?.error,

@@ -11,23 +11,23 @@ import { randomBytes } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { encodeOrchardUnifiedAddress, rawFromDebugOrHex, uaForWasm } from './ua-encode.mjs'
 
-const ROOT = process.env.ITL_SESSION_ROOT || '/tmp/itl-session-real'
-const RPC = process.env.ITL_ZAKURA_RPC || 'http://127.0.0.1:18232'
+const ROOT = process.env.SEZS_SESSION_ROOT || '/tmp/sezs-session-real'
+const RPC = process.env.SEZS_ZAKURA_RPC || 'http://127.0.0.1:18232'
 const BIND_OK = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/
 const FORBIDDEN = /rotko|relay\.zafu\.pro|penumbra\.zone|morocco-1|hs-preview|0\.0\.0\.0|mainnet/i
 const BRANCH_NU63 = 0x37a5165b
 const WASM_TESTNET_IRONWOOD_HEIGHT = 4134000
 const ACTION_SIZE = 148
 const TREASURY_DIR = join(ROOT, 'zec-frost')
-const DEST_ENV = process.env.ITL_ZEC_DEST || ''
-const AMOUNT_ZAT = BigInt(process.env.ITL_ZEC_AMOUNT_ZAT || '100000000')
-const MEMO_TEXT = process.env.ITL_ZEC_MEMO || 'itl1'
+const DEST_ENV = process.env.SEZS_ZEC_DEST || ''
+const AMOUNT_ZAT = BigInt(process.env.SEZS_ZEC_AMOUNT_ZAT || '100000000')
+const MEMO_TEXT = process.env.SEZS_ZEC_MEMO || 'sezs1'
 
 const REPORT = join(TREASURY_DIR, 'ironwood-payout-report.json')
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-const log = (...a) => console.log('[itl-zec-spend]', ...a)
-const die = (m) => { console.error('[itl-zec-spend]', m); process.exit(1) }
+const log = (...a) => console.log('[sezs-zec-spend]', ...a)
+const die = (m) => { console.error('[sezs-zec-spend]', m); process.exit(1) }
 const keysOf = (v, p = '') => {
   if (v && typeof v === 'object' && !Array.isArray(v)) {
     return Object.entries(v).flatMap(([k, val]) => [p + k, ...keysOf(val, p + k + '.')])
@@ -44,7 +44,7 @@ const rpc = async (method, ...params) => {
   const res = await fetch(RPC, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '1.0', id: 'itl-zec', method, params }),
+    body: JSON.stringify({ jsonrpc: '1.0', id: 'sezs-zec', method, params }),
   })
   const j = await res.json()
   if (j.error) throw new Error(`${method}: ${j.error.message || JSON.stringify(j.error)}`)
@@ -52,10 +52,10 @@ const rpc = async (method, ...params) => {
 }
 
 const loadWasm = async () => {
-  const src = process.env.ITL_ZAFU_WASM
+  const src = process.env.SEZS_ZAFU_WASM
     || join(homedir(), 'abstract/terp-core/crates/zafu/packages/zcash-wasm')
   if (!existsSync(join(src, 'zafu_wasm.js'))) die('zafu wasm missing')
-  const dest = join(tmpdir(), `itl-zafu-wasm-node-${process.pid}`)
+  const dest = join(tmpdir(), `sezs-zafu-wasm-node-${process.pid}`)
   mkdirSync(join(dest, 'snippets/wasm-bindgen-rayon-stub/src'), { recursive: true })
   writeFileSync(join(dest, 'snippets/wasm-bindgen-rayon-stub/src/workerHelpers.js'),
     'export async function startWorkers() { throw new Error("no rayon") }\n')
@@ -305,9 +305,9 @@ const main = async () => {
   if (DEST_ENV) {
     recipientForWasm = uaForWasm(DEST_ENV)
     if (!recipientForWasm || !(String(recipientForWasm).startsWith('utest1') || String(recipientForWasm).startsWith('u1'))) {
-      die('ITL_ZEC_DEST is not a unified address the wasm can decode')
+      die('SEZS_ZEC_DEST is not a unified address the wasm can decode')
     }
-    log('using ITL_ZEC_DEST (re-encoded for wasm, not printed)')
+    log('using SEZS_ZEC_DEST (re-encoded for wasm, not printed)')
   } else {
     const dest = ensureRecipient(wasm)
     recipientForWasm = dest.ua_utest

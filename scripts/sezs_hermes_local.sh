@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Loopback-only Hermes for the ITL session: Penumbra (pd :27657 / :28080)
-# <-> Terp (itl-local-1 :26657 / :9090). Never points at hs-preview, rotko,
+# Loopback-only Hermes for the SEZS session: Penumbra (pd :27657 / :28080)
+# <-> Terp (sezs-local-1 :26657 / :9090). Never points at hs-preview, rotko,
 # relay.zafu.pro, penumbra.zone, or any public network.
 #
 # Prepares keys and a transfer channel, then can start the daemon.
@@ -8,10 +8,10 @@
 # are never printed or logged.
 set -euo pipefail
 
-log() { printf '[itl-hermes] %s\n' "$*"; }
+log() { printf '[sezs-hermes] %s\n' "$*"; }
 
 for v in PENUMBRA_PD_JOIN_URL JOIN_RPC PENUMBRA_RPC PD_JOIN HERMES_PENUMBRA_RPC \
-         ITL_ZIRC_RELAY HERMES_CFG; do
+         SEZS_ZIRC_RELAY HERMES_CFG; do
   case "${!v:-}" in
     *rotko*|*relay.zafu.pro*|*penumbra.zone*|*penumbra-1*|*morocco-1*|*hs-preview*|*47080*|*47657*|*47658*)
       echo "refusing public or hs-preview endpoint in $v" >&2
@@ -21,23 +21,23 @@ for v in PENUMBRA_PD_JOIN_URL JOIN_RPC PENUMBRA_RPC PD_JOIN HERMES_PENUMBRA_RPC 
 done
 
 HOME_DIR="${HOME:-/Users/returniflost}"
-ITL_BINS="${ITL_BINS:-$HOME_DIR/.ict-rs/bins}"
-HERMES_BIN="${HERMES_BIN:-$ITL_BINS/hermes}"
-PCLI_BIN="${PCLI_BIN:-$ITL_BINS/pcli}"
+SEZS_BINS="${SEZS_BINS:-$HOME_DIR/.ict-rs/bins}"
+HERMES_BIN="${HERMES_BIN:-$SEZS_BINS/hermes}"
+PCLI_BIN="${PCLI_BIN:-$SEZS_BINS/pcli}"
 TERPD="${TERPD:-$HOME_DIR/abstract/terp-core/build/terpd}"
-LAB="${ITL_LOCALTERP_HOME:-$HOME_DIR/abstract/itl-lab/.localterp}"
-ROOT="${ITL_SESSION_ROOT:-/tmp/itl-session-real}"
+LAB="${SEZS_LOCALTERP_HOME:-$HOME_DIR/abstract/sezs-app/e2e/lab/.localterp}"
+ROOT="${SEZS_SESSION_ROOT:-/tmp/sezs-session-real}"
 BIND="127.0.0.1"
-TERP_CHAIN_ID="${ITL_CHAIN_ID:-itl-local-1}"
-PENUMBRA_CHAIN_ID="${PENUMBRA_CHAIN_ID:-penumbra-itl-local}"
-TERP_RPC_PORT="${ITL_RPC_PORT:-26657}"
-TERP_GRPC_PORT="${ITL_GRPC_PORT:-9090}"
+TERP_CHAIN_ID="${SEZS_CHAIN_ID:-sezs-local-1}"
+PENUMBRA_CHAIN_ID="${PENUMBRA_CHAIN_ID:-penumbra-sezs-local}"
+TERP_RPC_PORT="${SEZS_RPC_PORT:-26657}"
+TERP_GRPC_PORT="${SEZS_GRPC_PORT:-9090}"
 PENUMBRA_RPC_PORT="${PENUMBRA_RPC_PORT:-27657}"
 PENUMBRA_GRPC_PORT="${PENUMBRA_GRPC_PORT:-28080}"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-UTIL="$HERE/itl_hermes_util.py"
-WRITE_CFG="$HERE/itl_hermes_write_config.py"
+UTIL="$HERE/sezs_hermes_util.py"
+WRITE_CFG="$HERE/sezs_hermes_write_config.py"
 
 HDIR="$ROOT/hermes"
 CFG="$HDIR/config.toml"
@@ -156,9 +156,9 @@ fund_pcli_rly() {
     return 0
   fi
   log "funding penumbra relayer via 2-of-3 threshold send (10penumbra)"
-  ITL_SESSION_ROOT="$ROOT" \
-  ITL_UM_DEST="$addr" \
-  ITL_UM_AMOUNT="10penumbra" \
+  SEZS_SESSION_ROOT="$ROOT" \
+  SEZS_UM_DEST="$addr" \
+  SEZS_UM_AMOUNT="10penumbra" \
   PCLI_BIN="$PCLI_BIN" \
     python3 "$HERE/pcli_threshold_send.py" \
     >"$HDIR/fund-um.out" 2>"$HDIR/fund-um.err" || true

@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 
 const require = createRequire(import.meta.url)
-const hashesDir = '/tmp/itl-pt28u/zec-nm/node_modules/@noble/hashes'
+const hashesDir = '/tmp/sezs-pt28u/zec-nm/node_modules/@noble/hashes'
 const { blake2b } = await import(pathToFileURL(join(hashesDir, 'blake2.js')).href)
 
 const CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l'
