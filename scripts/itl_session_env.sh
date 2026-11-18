@@ -3,10 +3,10 @@
 #
 # Spawns (or reuses) a loopback-only ephemeral stack:
 #   - single-node Terp (terpd + zk-wasmvm)
-#   - single-node Zcash regtest (zakurad, when ZAKURAD_BIN is a Linux ELF + Docker)
-#   - compact/light wallet sidecar (when LIGHTWALLETD_BIN or ZCASH_DEVTOOL is set)
-#   - single-node Penumbra (pd + cometbft + kms, when those bins are set)
-#   - Penumbra↔Terp IBC relayer (Hermes / Rotko fork, when HERMES_BIN is set)
+#   - single-node Zcash regtest (host zakurad v1.8.9 when ZAKURAD_BIN is set)
+#   - compact/light wallet sidecar (lightwalletd on loopback)
+#   - single-node Penumbra v2.0.8 (pd + cometbft 0.37.18 + kms)
+#   - Penumbra↔Terp IBC relayer (Hermes, when HERMES_BIN is set)
 #   - session backends: minirelay, frostd-lite, bouncer, splash, root publisher
 #
 # There is no IBC relayer for Zcash↔Penumbra in this tree: Zcash is not a
@@ -65,9 +65,27 @@ PIDFILE="$ROOT/run/pids"
 : > "$PIDFILE.entering" 2>/dev/null || true
 
 HOME_DIR="${HOME:-/Users/returniflost}"
+ITL_BINS="${ITL_BINS:-$HOME_DIR/.ict-rs/bins}"
 ITL_APP="${ITL_APP:-$HOME_DIR/abstract/itl-app/apps/itl}"
 TERPD="${TERPD:-$HOME_DIR/abstract/terp-core/build/terpd}"
 LOCALTERP="$ITL_APP/dev/localterp/start.sh"
+# Official / session-local binaries. Never print their contents.
+pick_bin() {
+  local var="$1" candidate="$2"
+  if [[ -n "${!var:-}" && -x "${!var}" ]]; then
+    return 0
+  fi
+  if [[ -x "$candidate" ]]; then
+    printf -v "$var" '%s' "$candidate"
+  fi
+}
+pick_bin ZAKURAD_BIN "$ITL_BINS/zakurad"
+pick_bin PD_BIN "$ITL_BINS/pd"
+pick_bin PCLI_BIN "$ITL_BINS/pcli"
+pick_bin COMETBFT_BIN "$ITL_BINS/cometbft"
+pick_bin LIGHTWALLETD_BIN "$ITL_BINS/lightwalletd"
+pick_bin HERMES_BIN "$ITL_BINS/hermes"
+pick_bin KMS_BIN "$HOME_DIR/abstract/terp-core/crates/kms/build/kms"
 
 # Default ports: reuse the established ITL loopback map when free, else keep them
 # if ITL_SESSION_REUSE=1 (default) and a service is already healthy.
@@ -78,8 +96,15 @@ TERP_P2P_PORT="${ITL_P2P_PORT:-26656}"
 TERP_LCD_PORT="${ITL_LCD_PORT:-1317}"
 TERP_GRPC_PORT="${ITL_GRPC_PORT:-9090}"
 ZAKURA_RPC_PORT="${ZAKURA_RPC_PORT:-18232}"
+ZAKURA_P2P_PORT="${ZAKURA_P2P_PORT:-18233}"
+ZAKURA_METRICS_PORT="${ZAKURA_METRICS_PORT:-19901}"
+LIGHTWALLETD_PORT="${LIGHTWALLETD_PORT:-19067}"
 PENUMBRA_RPC_PORT="${PENUMBRA_RPC_PORT:-27657}"
+PENUMBRA_P2P_PORT="${PENUMBRA_P2P_PORT:-27656}"
+PENUMBRA_ABCI_PORT="${PENUMBRA_ABCI_PORT:-27658}"
+PENUMBRA_PRIVVAL_PORT="${PENUMBRA_PRIVVAL_PORT:-27659}"
 PENUMBRA_GRPC_PORT="${PENUMBRA_GRPC_PORT:-28080}"
+PENUMBRA_METRICS_PORT="${PENUMBRA_METRICS_PORT:-19000}"
 NEXT_PORT="${ITL_NEXT_PORT:-3051}"
 SPLASH_PORT="${ITL_SPLASH_PORT:-3052}"
 RELAY_PORT="${ITL_RELAY_PORT:-3053}"
@@ -128,6 +153,18 @@ if out.exists():
     except Exception:
         prev = {}
 # Ports and health only. Never keys.
+import socket
+def port_up(port):
+    try:
+        s = socket.create_connection(("127.0.0.1", int(port)), timeout=0.4)
+        s.close()
+        return True
+    except Exception:
+        return False
+zakura_ok = port_up(os.environ.get("ZAKURA_RPC_PORT", "18232"))
+lwd_ok = port_up(os.environ.get("LIGHTWALLETD_PORT", "19067"))
+pd_ok = port_up(os.environ.get("PENUMBRA_RPC_PORT", "27657"))
+pd_grpc_ok = port_up(os.environ.get("PENUMBRA_GRPC_PORT", "28080"))
 data = {
     "root": root,
     "bind": "127.0.0.1",
@@ -135,9 +172,9 @@ data = {
              "rpc": f"http://127.0.0.1:{os.environ.get('ITL_RPC_PORT','26657')}",
              "lcd": f"http://127.0.0.1:{os.environ.get('ITL_LCD_PORT','1317')}",
              "grpc": f"127.0.0.1:{os.environ.get('ITL_GRPC_PORT','9090')}"},
-    "zakura": {"rpc": f"http://127.0.0.1:{os.environ.get('ZAKURA_RPC_PORT','18232')}"},
+    "zakura": {"rpc": f"http://127.0.0.1:{os.environ.get('ZAKURA_RPC_PORT','18232')}", "lightwalletd": f"http://127.0.0.1:{os.environ.get('LIGHTWALLETD_PORT','19067')}", "ok": zakura_ok, "lightwalletd_ok": lwd_ok},
     "penumbra": {"rpc": f"http://127.0.0.1:{os.environ.get('PENUMBRA_RPC_PORT','27657')}",
-                 "grpc": f"http://127.0.0.1:{os.environ.get('PENUMBRA_GRPC_PORT','28080')}"},
+                 "grpc": f"http://127.0.0.1:{os.environ.get('PENUMBRA_GRPC_PORT','28080')}", "pd": f"http://127.0.0.1:{os.environ.get('PENUMBRA_GRPC_PORT','28080')}", "ok": pd_ok and pd_grpc_ok},
     "backends": {
         "next": f"http://127.0.0.1:{os.environ.get('ITL_NEXT_PORT','3051')}",
         "splash": f"http://127.0.0.1:{os.environ.get('ITL_SPLASH_PORT','3052')}",
@@ -187,10 +224,20 @@ do_health() {
   else
     printf '  %-16s %s :%s\n' "zakura-rpc" "optional-down" "$ZAKURA_RPC_PORT"
   fi
+  if tcp_up "$LIGHTWALLETD_PORT"; then
+    status_one lightwalletd "$LIGHTWALLETD_PORT" || true
+  else
+    printf '  %-16s %s :%s\n' "lightwalletd" "optional-down" "$LIGHTWALLETD_PORT"
+  fi
   if tcp_up "$PENUMBRA_RPC_PORT"; then
     status_one penumbra-rpc "$PENUMBRA_RPC_PORT" || true
   else
     printf '  %-16s %s :%s\n' "penumbra-rpc" "optional-down" "$PENUMBRA_RPC_PORT"
+  fi
+  if tcp_up "$PENUMBRA_GRPC_PORT"; then
+    status_one penumbra-grpc "$PENUMBRA_GRPC_PORT" || true
+  else
+    printf '  %-16s %s :%s\n' "penumbra-grpc" "optional-down" "$PENUMBRA_GRPC_PORT"
   fi
   if [[ -n "${HERMES_BIN:-}" ]] || pgrep -f 'hermes start' >/dev/null 2>&1; then
     printf '  %-16s %s\n' "hermes-penumbra-terp" "configured-or-running"
@@ -248,22 +295,115 @@ start_zakura() {
     record_pid zakura "reuse" 0
     return 0
   fi
-  if [[ -z "${ZAKURAD_BIN:-}" ]]; then
-    log "ZAKURAD_BIN unset — Zcash regtest not started (optional for this stage)"
+  if [[ -z "${ZAKURAD_BIN:-}" || ! -x "${ZAKURAD_BIN:-}" ]]; then
+    log "ZAKURAD_BIN missing — Zcash regtest not started"
     return 0
   fi
-  if ! command -v docker >/dev/null; then
-    log "docker missing — cannot spawn zakurad Linux ELF"
-    return 0
-  fi
-  if [[ ! -x "$ZAKURAD_BIN" ]]; then
-    log "ZAKURAD_BIN is not executable — skip zakura"
-    return 0
-  fi
-  log "zakura spawn is provided by ict-rs spawn_zakura_local (feature zakura)."
-  log "Run: ZAKURAD_BIN=… cargo run -p ict-rs --example itl_session_env --features zakura -- up"
-  log "The shell path does not reimplement the corridor TOML."
+  local cfgdir="$ROOT/zakura"
+  mkdir -p "$cfgdir"
+  chmod 700 "$cfgdir"
+  # Host zakurad: loopback only, session-scoped regtest, cookie auth off
+  # so lightwalletd can connect. Matches the ict-rs corridor activations.
+  cat >"$cfgdir/zakurad.toml" <<EOF
+# Generated by itl_session_env.sh — session-local regtest, 127.0.0.1 only.
+[network]
+network = "Regtest"
+listen_addr = "127.0.0.1:${ZAKURA_P2P_PORT}"
+p2p_stack = "legacy"
+cache_dir = false
+initial_testnet_peers = []
+max_connections_per_ip = 4
+
+[network.testnet_parameters.activation_heights]
+NU5 = 1
+NU6 = 1
+"NU6.1" = 2
+"NU6.2" = 2
+"NU6.3" = 2
+
+[[network.testnet_parameters.funding_streams]]
+height_range = { start = 1, end = 2 }
+recipients = [{ receiver = "Deferred", numerator = 1 }]
+
+[[network.testnet_parameters.lockbox_disbursements]]
+address = "t2RnBRiqrN1nW4ecZs1Fj3WWjNdnSs4kiX8"
+amount = 6250000
+
+[state]
+ephemeral = true
+
+[rpc]
+listen_addr = "127.0.0.1:${ZAKURA_RPC_PORT}"
+enable_cookie_auth = false
+
+[metrics]
+endpoint_addr = "127.0.0.1:${ZAKURA_METRICS_PORT}"
+
+[mining]
+internal_miner = true
+miner_address = "tmLPctKo9j49rtCSKpwEBpLBeykiTGomGQs"
+
+[tracing]
+filter = "info"
+EOF
+  log "starting zakurad (regtest) on $BIND:$ZAKURA_RPC_PORT"
+  nohup "$ZAKURAD_BIN" --config "$cfgdir/zakurad.toml" start >"$ROOT/logs/zakura.log" 2>&1 &
+  record_pid zakura "$!" 1
+  local i
+  for i in $(seq 1 90); do
+    if tcp_up "$ZAKURA_RPC_PORT"; then
+      log "zakurad is listening"
+      return 0
+    fi
+    sleep 0.5
+  done
+  log "zakurad did not listen (see logs/zakura.log)"
+  return 1
 }
+
+start_lightwalletd() {
+  if tcp_up "$LIGHTWALLETD_PORT"; then
+    log "reusing lightwalletd on :$LIGHTWALLETD_PORT"
+    record_pid lightwalletd "reuse" 0
+    return 0
+  fi
+  if [[ -z "${LIGHTWALLETD_BIN:-}" || ! -x "${LIGHTWALLETD_BIN:-}" ]]; then
+    log "LIGHTWALLETD_BIN missing — compact wallet sidecar not started"
+    return 0
+  fi
+  if ! tcp_up "$ZAKURA_RPC_PORT"; then
+    log "zakura RPC is down — skip lightwalletd"
+    return 0
+  fi
+  mkdir -p "$ROOT/lightwalletd"
+  chmod 700 "$ROOT/lightwalletd"
+  # Dummy RPC creds: zakura cookie auth is off. Values are not logged.
+  log "starting lightwalletd on $BIND:$LIGHTWALLETD_PORT"
+  nohup "$LIGHTWALLETD_BIN" \
+    --no-tls-very-insecure \
+    --grpc-bind-addr "$BIND:$LIGHTWALLETD_PORT" \
+    --http-bind-addr "$BIND:19068" \
+    --rpchost "$BIND" \
+    --rpcport "$ZAKURA_RPC_PORT" \
+    --rpcuser itl \
+    --rpcpassword itl \
+    --no-backend-check \
+    --data-dir "$ROOT/lightwalletd" \
+    --log-file "$ROOT/logs/lightwalletd.log" \
+    >"$ROOT/logs/lightwalletd-stdio.log" 2>&1 &
+  record_pid lightwalletd "$!" 1
+  local i
+  for i in $(seq 1 40); do
+    if tcp_up "$LIGHTWALLETD_PORT"; then
+      log "lightwalletd is listening"
+      return 0
+    fi
+    sleep 0.4
+  done
+  log "lightwalletd did not listen (see logs/lightwalletd.log)"
+  return 1
+}
+
 
 start_penumbra() {
   if tcp_up "$PENUMBRA_RPC_PORT"; then
@@ -280,23 +420,109 @@ start_penumbra() {
     log "penumbra_kms_local.sh missing"
     return 0
   fi
-  log "starting local Penumbra via penumbra_kms_local.sh (loopback, no public join)"
+  prepare_penumbra_allocation || true
+  log "starting local Penumbra via penumbra_kms_local.sh (KEEP_RUNNING, loopback)"
+  local alloc=""
+  if [[ -f "$ROOT/penumbra/allocation.addr" ]]; then
+    alloc="$(tr -d '[:space:]' < "$ROOT/penumbra/allocation.addr")"
+  fi
+  KEEP_RUNNING=1 \
   PENUMBRA_ROOT="$ROOT/penumbra" \
-  CHAIN_ID="${PENUMBRA_CHAIN_ID:-penumbra-kms-local}" \
+  CHAIN_ID="${PENUMBRA_CHAIN_ID:-penumbra-itl-local}" \
   RPC_PORT="$PENUMBRA_RPC_PORT" \
+  P2P_PORT="$PENUMBRA_P2P_PORT" \
+  ABCI_PORT="$PENUMBRA_ABCI_PORT" \
+  PRIVVAL_PORT="$PENUMBRA_PRIVVAL_PORT" \
   GRPC_PORT="$PENUMBRA_GRPC_PORT" \
+  METRICS_PORT="$PENUMBRA_METRICS_PORT" \
+  STEWARD_PPROF_LADDR="127.0.0.1:19001" \
   PD_BIN="$PD_BIN" COMETBFT_BIN="$COMETBFT_BIN" KMS_BIN="$KMS_BIN" \
-    bash "$script" >"$ROOT/logs/penumbra.log" 2>&1 &
+  ALLOCATION_ADDRESS="${ALLOCATION_ADDRESS:-$alloc}" \
+    nohup bash "$script" >"$ROOT/logs/penumbra.log" 2>&1 &
   record_pid penumbra-script "$!" 1
+  local i
+  for i in $(seq 1 90); do
+    if tcp_up "$PENUMBRA_RPC_PORT" && tcp_up "$PENUMBRA_GRPC_PORT"; then
+      log "penumbra pd/cometbft is listening"
+      return 0
+    fi
+    sleep 0.5
+  done
+  log "penumbra did not come up (see logs/penumbra.log)"
+  return 1
+}
+
+# Create a session pcli home and write only an address file for genesis funding.
+# Threshold deal output can contain secrets — it is written 0600 and never logged.
+prepare_penumbra_allocation() {
+  if [[ ! -x "${PCLI_BIN:-}" ]]; then
+    return 0
+  fi
+  mkdir -p "$ROOT/pcli" "$ROOT/penumbra"
+  chmod 700 "$ROOT/pcli"
+  if [[ -s "$ROOT/penumbra/allocation.addr" ]]; then
+    return 0
+  fi
+  local grpc="http://$BIND:$PENUMBRA_GRPC_PORT"
+  if "$PCLI_BIN" init --help 2>/dev/null | grep -q "threshold"; then
+    log "initializing pcli 2-of-3 threshold homes under session root (secrets not logged)"
+    mkdir -p "$ROOT/pcli/seat0" "$ROOT/pcli/seat1" "$ROOT/pcli/seat2"
+    chmod 700 "$ROOT/pcli/seat0" "$ROOT/pcli/seat1" "$ROOT/pcli/seat2"
+    if "$PCLI_BIN" --home "$ROOT/pcli/seat0" init --grpc-url "$grpc" threshold deal -t 2 \
+         --home "$ROOT/pcli/seat0" --home "$ROOT/pcli/seat1" --home "$ROOT/pcli/seat2" \
+         >"$ROOT/pcli/deal.out" 2>"$ROOT/pcli/deal.err"; then
+      chmod 600 "$ROOT/pcli/deal.out" "$ROOT/pcli/deal.err" 2>/dev/null || true
+    else
+      chmod 600 "$ROOT/pcli/deal.out" "$ROOT/pcli/deal.err" 2>/dev/null || true
+      log "pcli threshold deal failed (see deal.err, not printed) — falling back to soft-kms"
+      "$PCLI_BIN" --home "$ROOT/pcli/treasury" init --grpc-url "$grpc" soft-kms >/dev/null 2>"$ROOT/pcli/init.err" || true
+      chmod 600 "$ROOT/pcli/init.err" 2>/dev/null || true
+    fi
+  else
+    log "pcli has no threshold init — using soft-kms treasury (approval gate only)"
+    mkdir -p "$ROOT/pcli/treasury"
+    chmod 700 "$ROOT/pcli/treasury"
+    "$PCLI_BIN" --home "$ROOT/pcli/treasury" init --grpc-url "$grpc" soft-kms >/dev/null 2>"$ROOT/pcli/init.err" || true
+    chmod 600 "$ROOT/pcli/init.err" 2>/dev/null || true
+  fi
+  local home="$ROOT/pcli/seat0"
+  if [[ ! -d "$home" ]]; then
+    home="$ROOT/pcli/treasury"
+  fi
+  if [[ -d "$home" ]]; then
+    "$PCLI_BIN" --home "$home" view address >"$ROOT/penumbra/allocation.addr" 2>"$ROOT/pcli/addr.err" || true
+    chmod 644 "$ROOT/penumbra/allocation.addr" 2>/dev/null || true
+    chmod 600 "$ROOT/pcli/addr.err" 2>/dev/null || true
+    if [[ -s "$ROOT/penumbra/allocation.addr" ]]; then
+      log "wrote genesis allocation address (address only)"
+    else
+      log "could not obtain a pcli address for genesis allocation"
+    fi
+  fi
 }
 
 start_hermes() {
-  if [[ -z "${HERMES_BIN:-}" ]]; then
+  if [[ -z "${HERMES_BIN:-}" || ! -x "${HERMES_BIN:-}" ]]; then
     log "HERMES_BIN unset — Penumbra↔Terp relayer not started"
     return 0
   fi
-  log "Hermes launch is the penumbra_terp_relay.sh path (ICS-20 terp ↔ pd)."
-  log "Zcash↔Penumbra has no relayer in this repo."
+  if ! tcp_up "$PENUMBRA_RPC_PORT" || ! tcp_up "$TERP_RPC_PORT"; then
+    log "terp or penumbra RPC down — skip hermes"
+    return 0
+  fi
+  log "Hermes binary is present for Penumbra↔Terp ICS-20."
+  log "Zcash↔Penumbra has no packet relayer (Zcash is not IBC)."
+  if [[ -f "$ROOT/hermes/config.toml" ]]; then
+    if pgrep -f "[h]ermes --config $ROOT/hermes/config.toml" >/dev/null 2>&1; then
+      log "reusing session hermes"
+      record_pid hermes "reuse" 0
+      return 0
+    fi
+    nohup "$HERMES_BIN" --config "$ROOT/hermes/config.toml" start >"$ROOT/logs/hermes.log" 2>&1 &
+    record_pid hermes "$!" 1
+  else
+    log "no $ROOT/hermes/config.toml yet — relayer not started (write a loopback config to enable it)"
+  fi
 }
 
 start_backends() {
@@ -394,6 +620,7 @@ do_up() {
   : >"$ROOT/run/pidlist"
   start_terp || true
   start_zakura || true
+  start_lightwalletd || true
   start_penumbra || true
   start_hermes || true
   start_backends
@@ -408,8 +635,59 @@ do_up() {
 }
 
 do_seed() {
-  log "seed: stage 1 only waits for health and records endpoints."
-  log "Funding, ticket buys, and payroll spends belong to the payout stage."
+  log "seed: fund session wallets on the local chains (addresses only in logs)"
+  if tcp_up "$ZAKURA_RPC_PORT"; then
+    python3 - "$BIND" "$ZAKURA_RPC_PORT" "$ROOT/logs/zakura-seed.txt" << 'PY' || true
+import json, sys, urllib.request
+host, port, outp = sys.argv[1], sys.argv[2], sys.argv[3]
+url = f"http://{host}:{port}"
+def rpc(method, params=None):
+    body = json.dumps({"jsonrpc": "1.0", "id": "itl", "method": method, "params": params or []}).encode()
+    req = urllib.request.Request(url, data=body, headers={"content-type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    except Exception as e:
+        return {"error": str(e)}
+info = rpc("getblockchaininfo")
+result = (info or {}).get("result") or {}
+lines = [
+    f"zakura_ok={not bool(info.get('error'))}",
+    f"chain={result.get('chain')}",
+    f"blocks={result.get('blocks', result.get('headers'))}",
+]
+# Probe mining RPCs without printing secrets.
+for method, params in (
+    ("getblockcount", []),
+    ("getblocksubsidy", []),
+    ("generate", [1]),
+    ("generatetoaddress", [1, "tmLPctKo9j49rtCSKpwEBpLBeykiTGomGQs"]),
+    ("help", []),
+):
+    r = rpc(method, params)
+    err = r.get("error")
+    lines.append(f"{method}_error={err is not None}:{'obj' if isinstance(err, dict) else err}")
+    if method == "help" and r.get("result"):
+        text = str(r["result"])
+        # method names only
+        names = [ln.split()[0] for ln in text.splitlines() if ln and ln[0].isalpha()]
+        lines.append("rpc_methods=" + ",".join(names[:80]))
+open(outp, "w").write("\n".join(lines) + "\n")
+print("zakura seed probe written")
+PY
+    if [[ -f "$ROOT/logs/zakura-seed.txt" ]]; then
+      log "zakura seed probe: $(tr '
+' ' ' < "$ROOT/logs/zakura-seed.txt" | cut -c1-240)"
+    fi
+  else
+    log "zakura is down — no ZEC seed"
+  fi
+  if tcp_up "$PENUMBRA_GRPC_PORT" && [[ -x "${PCLI_BIN:-}" ]]; then
+    log "penumbra is up; pcli homes stay under $ROOT/pcli (never print keys)"
+    if [[ -s "$ROOT/penumbra/allocation.addr" ]]; then
+      log "genesis allocation address is present"
+    fi
+  fi
   do_health
 }
 

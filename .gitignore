@@ -1,3 +1,6 @@
 target
 target-linux-amd64/
 dist/
+
+# Local ephemeral binaries (never commit)
+bins/

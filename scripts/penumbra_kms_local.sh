@@ -52,13 +52,23 @@ GEN_ARGS=(
 if [[ -n "${ALLOCATION_ADDRESS:-}" ]]; then
   GEN_ARGS+=(--allocation-address "$ALLOCATION_ADDRESS")
 fi
-"$PD_BIN" "${GEN_ARGS[@]}"
+REUSE=0
+if [[ -d "$NET/node0/pd" && -f "$NET/node0/cometbft/config/genesis.json" ]]; then
+  echo "reusing existing network_data at $NET"
+  REUSE=1
+else
+  "$PD_BIN" "${GEN_ARGS[@]}"
+fi
 
 NODE="$NET/node0"
 CFG="$NODE/cometbft/config/config.toml"
 GENESIS="$NODE/cometbft/config/genesis.json"
 KEY="$NODE/cometbft/config/priv_validator_key.json"
-[[ -f "$KEY" && -f "$GENESIS" && -f "$CFG" ]] || { echo "generate did not write node0"; exit 1; }
+if [[ "${REUSE:-0}" == 1 ]]; then
+  [[ -f "$GENESIS" && -f "$CFG" ]] || { echo "reuse is missing cometbft genesis/config"; exit 1; }
+else
+  [[ -f "$KEY" && -f "$GENESIS" && -f "$CFG" ]] || { echo "generate did not write node0"; exit 1; }
+fi
 
 ACTUAL_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["chain_id"])' "$GENESIS")"
 if [[ "$ACTUAL_ID" != "$CHAIN_ID" ]]; then
@@ -66,6 +76,7 @@ if [[ "$ACTUAL_ID" != "$CHAIN_ID" ]]; then
   exit 1
 fi
 
+if [[ "${REUSE:-0}" != 1 ]]; then
 mkdir -p "$KMS_HOME/state"
 "$KMS_BIN" init --home "$KMS_HOME" >/dev/null
 cp "$KEY" "$KMS_HOME/priv_validator_key.json"
@@ -114,6 +125,9 @@ if not seen_priv:
 open(path, "w").write("\n".join(out) + "\n")
 PY
 
+
+fi
+
 wait_port() {
   local port="$1" label="$2"
   local i
@@ -152,7 +166,7 @@ for _ in $(seq 1 60); do
       echo "status network is not the fresh chain" >&2
       exit 1
     fi
-    if [[ "${height:-0}" -ge 2 && "${height:-0}" -lt 1000 ]]; then
+    if [[ "${height:-0}" -ge 2 ]]; then
       ok=1
       break
     fi
