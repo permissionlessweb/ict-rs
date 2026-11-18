@@ -1,0 +1,50 @@
+---
+title: ITL session environment
+description: Loopback-only ephemeral Speak-ez stack spawned by ict-rs
+---
+
+# ITL session environment
+
+A reusable ict-rs environment, same idea as the local Penumbra environments:
+one command brings up real local chains and the session backends, health-checks
+them, and tears down only what it owns.
+
+```sh
+# from the ict-rs checkout
+scripts/itl_session_env.sh up
+scripts/itl_session_env.sh health
+scripts/itl_session_env.sh down
+
+# equivalent
+cargo run -p ict-rs --example itl_session_env -- up
+```
+
+Everything binds `127.0.0.1`. Public relays (`relay.zafu.pro`, rotko,
+`penumbra.zone`, `morocco-1`) are refused.
+
+## What it starts
+
+| Component | How | Required |
+| --- | --- | --- |
+| Terp (`terpd`, zk-wasmvm) | ITL `localterp/start.sh`, or reuse a healthy node | Yes (core) |
+| Zcash regtest (`zakurad`) | `spawn_zakura_local` when `ZAKURAD_BIN` is a Linux ELF and Docker is up | Optional until payouts |
+| Light wallet / compact streamer | when `LIGHTWALLETD_BIN` is set | Optional |
+| Penumbra (`pd` + CometBFT + kms) | `scripts/penumbra_kms_local.sh` when those bins are set | Optional until payouts |
+| Penumbra↔Terp relayer | Hermes, same path as `penumbra_terp_relay` | Optional |
+| minirelay, frostd-lite, bouncer, splash | host Node / local binaries | Yes (core) |
+
+`down` stops only processes the session recorded as owned. A reused `terpd`
+already running on the host is left alone.
+
+## Zcash↔Penumbra relayer
+
+Not provided. Zcash is not a Cosmos/IBC chain, and there is no ZEC↔UM packet
+relayer in this repository. Penumbra↔Terp is ICS-20 via Hermes. Do not
+configure a fake Zcash IBC client.
+
+## Environment (names only)
+
+Set binary *paths* in the environment (`TERPD`, `ZAKURAD_BIN`, `PD_BIN`,
+`COMETBFT_BIN`, `KMS_BIN`, `PCLI_BIN`, `HERMES_BIN`, `ITL_APP`). Do not put
+mnemonics or seeds in the shell. `ITL_SESSION_ROOT` pins the work directory
+(logs, pid list, `session.json`).

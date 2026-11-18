@@ -17,6 +17,7 @@ pub mod dregg;
 #[cfg(feature = "bitcoin")]
 pub mod bitcoin;
 pub mod zcinti;
+pub mod itl_session;
 
 use std::collections::HashMap;
 

@@ -50,6 +50,7 @@ pub use ict_rs_derive::{ExecuteFns, QueryFns};
 /// Convenience re-exports for common usage (examples, tests, one-shot binaries).
 pub mod prelude {
     pub use crate::auth::{generate_mnemonic, Authenticator};
+    pub use crate::chain::itl_session;
     pub use crate::chain::{
         cosmos::CosmosChain, Chain, ChainConfig, ChainType, FaucetConfig, GenesisStyle,
         SidecarConfig, SigningAlgorithm, TestContext,

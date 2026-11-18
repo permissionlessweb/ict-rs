@@ -126,6 +126,10 @@ name = "penumbra_terp_relay"
 path = "../examples/penumbra_terp_relay.rs"
 
 [[example]]
+name = "itl_session_env"
+path = "../examples/itl_session_env.rs"
+
+[[example]]
 name = "ibc_transfer"
 path = "../examples/ibc_transfer.rs"
 required-features = ["docker"]
