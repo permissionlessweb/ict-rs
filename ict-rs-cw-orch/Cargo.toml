@@ -109,7 +109,3 @@ required-features = ["docker"]
 [[example]]
 name = "svg_shitstrap_callbacks_e2e"
 required-features = ["docker"]
-
-[[example]]
-name = "hash_bench"
-required-features = ["docker"]
