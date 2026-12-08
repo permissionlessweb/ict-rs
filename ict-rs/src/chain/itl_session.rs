@@ -4,7 +4,7 @@
 //! environments (`penumbra_kms_local`, `penumbra_terp_relay`): a supervised
 //! loopback stack plus a thin Rust API and example.
 //!
-//! `scripts/itl_session_env.sh` (also `LOCAL_ENV_SCRIPT`) does the process
+//! `scripts/sezs_session_env.sh` (also `LOCAL_ENV_SCRIPT`) does the process
 //! lifecycle: `up`, `health`, `seed`, `down`.
 //!
 //! Stack (all binds are `127.0.0.1`):
@@ -30,7 +30,7 @@ use std::process::{Command, Output};
 use crate::error::{IctError, Result};
 
 /// Operator script shipped with this crate (same pattern as `LOCAL_KMS_SCRIPT`).
-pub const LOCAL_ENV_SCRIPT: &str = include_str!("../../../scripts/itl_session_env.sh");
+pub const LOCAL_ENV_SCRIPT: &str = include_str!("../../../scripts/sezs_session_env.sh");
 
 /// Subcommands the operator script accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,10 +101,10 @@ pub fn is_loopback_host(host: &str) -> bool {
 /// write `LOCAL_ENV_SCRIPT` to `root` when running from a crate-only context.
 pub fn resolve_script(root_hint: Option<&Path>) -> Result<PathBuf> {
     let candidates = [
-        root_hint.map(|p| p.join("scripts/itl_session_env.sh")),
+        root_hint.map(|p| p.join("scripts/sezs_session_env.sh")),
         option_env!("CARGO_MANIFEST_DIR")
             .map(PathBuf::from)
-            .map(|p| p.join("../scripts/itl_session_env.sh")),
+            .map(|p| p.join("../scripts/sezs_session_env.sh")),
     ];
     for c in candidates.into_iter().flatten() {
         if c.is_file() {
@@ -112,7 +112,7 @@ pub fn resolve_script(root_hint: Option<&Path>) -> Result<PathBuf> {
         }
     }
     Err(IctError::Config(
-        "itl_session_env.sh not found (run from the ict-rs checkout)".into(),
+        "sezs_session_env.sh not found (run from the ict-rs checkout)".into(),
     ))
 }
 
@@ -128,7 +128,7 @@ pub fn run_script(cmd: ItlSessionCommand, session_root: Option<&Path>) -> Result
     }
     let output = command
         .output()
-        .map_err(|e| IctError::Runtime(anyhow::anyhow!("spawn itl_session_env.sh: {e}")))?;
+        .map_err(|e| IctError::Runtime(anyhow::anyhow!("spawn sezs_session_env.sh: {e}")))?;
     Ok(output)
 }
 
@@ -139,7 +139,7 @@ pub fn run_script_ok(cmd: ItlSessionCommand, session_root: Option<&Path>) -> Res
         return Ok(());
     }
     Err(IctError::Runtime(anyhow::anyhow!(
-        "itl_session_env.sh {} exited {}",
+        "sezs_session_env.sh {} exited {}",
         cmd.as_str(),
         output.status
     )))
